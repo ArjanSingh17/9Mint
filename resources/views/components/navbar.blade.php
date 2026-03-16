@@ -151,7 +151,7 @@
         @endif
       </a>
     @else
-      <a href="{{ route('login') }}" class="nav-btn signin">Login / Register</a>
+      <a href="{{ route('login') }}" class="nav-btn signin">Login / Register hello!!!!</a>
     @endauth
   </div>
 </nav>
