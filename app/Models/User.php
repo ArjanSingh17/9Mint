@@ -39,6 +39,7 @@ class User extends Authenticatable
         'wallet_address',
         'nfts_public',
         'search_public',
+        'google_id',
 
     ];
 
