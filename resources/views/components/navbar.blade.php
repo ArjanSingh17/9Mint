@@ -41,25 +41,36 @@
     @endauth
   </div>
 
-  {{-- Center search (UI only) --}}
-  <div class="nav-search" data-nav-search>
+  {{-- Center search (LIVE RESULTS + NFT + COLLECTION routing) --}}
+  <form class="nav-search" data-nav-search method="GET" action="#">
     <div class="nav-search__input-wrap">
       <span class="nav-search__icon" aria-hidden="true">🔍</span>
+
       <input
         type="text"
+        name="q"
         class="nav-search__input"
-        placeholder="Search..."
+        placeholder="Search NFTs or collections..."
         autocomplete="off"
         data-nav-search-input
       >
-      <button type="button" class="nav-search__clear" data-nav-search-clear aria-label="Clear search">✕</button>
+
+      <button
+        type="button"
+        class="nav-search__clear"
+        data-nav-search-clear
+        aria-label="Clear search"
+      >✕</button>
     </div>
+
     <div class="nav-search__menu" data-nav-search-menu>
-      <button type="button" class="nav-search__option" data-search-type="nft" data-search-scope="NFTs">Search NFTs</button>
-      <button type="button" class="nav-search__option" data-search-type="collection" data-search-scope="NFT collections">Search NFT collections</button>
-      <button type="button" class="nav-search__option" data-search-type="user" data-search-scope="users">Search users</button>
+      <button type="button" class="nav-search__option" data-search-type="nft" data-search-scope="NFTs"></button>
+      <button type="button" class="nav-search__option" data-search-type="collection" data-search-scope="NFT collections"></button>
+      <button type="button" class="nav-search__option" data-search-type="user" data-search-scope="users"></button>
     </div>
-  </div>
+  </form>
+
+
 
   {{-- Cart/auth --}}
   <div class="nav-auth">
@@ -67,9 +78,43 @@
       $cartCount = 0;
       $walletIsLinked = false;
       $walletBalances = collect();
+      $unreadNotificationsCount = 0;
+      $unreadBellNotifications = collect();
+      $friendRequestUnreadCount = 0;
+      $singleFriendRequesterName = null;
+      $adminRefundQueueCount = 0;
+      $adminCollectionApprovalsCount = 0;
       if (auth()->check()) {
         $cartCount = \App\Models\CartItem::where('user_id', auth()->id())->sum('quantity');
         $walletIsLinked = filled(trim((string) auth()->user()->wallet_address));
+        $unreadNotificationsCount = \App\Models\UserNotification::where('user_id', auth()->id())->whereNull('read_at')->count();
+        $unreadBellNotifications = \App\Models\UserNotification::where('user_id', auth()->id())
+          ->whereNull('read_at')
+          ->latest('created_at')
+          ->limit(8)
+          ->get();
+        $friendRequestUnreadCount = \App\Models\UserNotification::where('user_id', auth()->id())
+          ->whereNull('read_at')
+          ->where('type', 'friend_request_received')
+          ->count();
+
+        if ($friendRequestUnreadCount === 1) {
+          $singleFriendRequest = \App\Models\UserNotification::where('user_id', auth()->id())
+            ->whereNull('read_at')
+            ->where('type', 'friend_request_received')
+            ->latest('created_at')
+            ->first();
+
+          $singleFriendRequesterName = trim((string) data_get($singleFriendRequest?->data, 'requester_name', ''));
+          if ($singleFriendRequesterName === '') {
+            $singleFriendRequesterName = 'Someone';
+          }
+        }
+
+        if (Auth::user()->role === 'admin') {
+          $adminRefundQueueCount = \App\Models\OrderItem::where('lifecycle_status', \App\Models\OrderItem::LIFECYCLE_REFUND_REQUESTED)->count();
+          $adminCollectionApprovalsCount = \App\Models\Collection::where('approval_status', \App\Models\Collection::APPROVAL_PENDING)->count();
+        }
 
         if ($walletIsLinked) {
           $currencyCatalog = app(\App\Services\Pricing\CurrencyCatalogInterface::class);
@@ -113,7 +158,7 @@
     @endauth
 
     @auth
-      <a href="/cart">
+      <a href="/cart" class="nav-auth__basket-link">
         <button class="basket-btn">
           <span class="basket-icon">🛒</span>
           @if($cartCount > 0)
@@ -121,6 +166,72 @@
           @endif
         </button>
       </a>
+    @endauth
+
+    @auth
+      <details class="nav-dropdown nav-dropdown--notifications">
+        <summary>
+          🔔
+          @if($unreadNotificationsCount > 0)
+            <span class="basket-badge">{{ $unreadNotificationsCount }}</span>
+          @endif
+        </summary>
+        <div class="nav-links__menu nav-links__menu--notifications">
+          @php
+            $remainingUnreadNotifications = $unreadBellNotifications->reject(function ($notification) {
+              return ($notification->type ?? '') === 'friend_request_received';
+            })->values();
+            $hasDropdownItems = false;
+          @endphp
+
+          @if(Auth::user()->role === 'admin' && $adminRefundQueueCount > 0)
+            @php $hasDropdownItems = true; @endphp
+            <a href="{{ route('admin.refunds') }}">
+              @if($adminRefundQueueCount === 1)
+                1 refund request is waiting for review
+              @else
+                {{ $adminRefundQueueCount }} refund requests
+              @endif
+            </a>
+          @endif
+
+          @if(Auth::user()->role === 'admin' && $adminCollectionApprovalsCount > 0)
+            @php $hasDropdownItems = true; @endphp
+            <a href="{{ route('admin.approvals.index') }}">
+              @if($adminCollectionApprovalsCount === 1)
+                1 collection is waiting for approval
+              @else
+                {{ $adminCollectionApprovalsCount }} collection approvals
+              @endif
+            </a>
+          @endif
+
+          @if($friendRequestUnreadCount > 0)
+            @php $hasDropdownItems = true; @endphp
+            <a href="{{ route('notifications.index') }}">
+              @if($friendRequestUnreadCount === 1)
+                <strong>{{ $singleFriendRequesterName }} wants to be your friend</strong>
+              @else
+                <strong>{{ $friendRequestUnreadCount }} new friend requests</strong>
+              @endif
+            </a>
+          @endif
+
+          @foreach($remainingUnreadNotifications as $notification)
+            @php $hasDropdownItems = true; @endphp
+            <a href="{{ route('notifications.index') }}">
+              <strong>{{ $notification->title }}</strong><br>
+              <small>{{ optional($notification->created_at)->format('Y-m-d H:i') }}</small>
+            </a>
+          @endforeach
+
+          @if(!$hasDropdownItems)
+            <span class="orders-meta nav-notification-empty">No notifications yet.</span>
+          @endif
+
+          <a href="{{ route('notifications.index') }}">View all notifications</a>
+        </div>
+      </details>
     @endauth
 
     @auth
@@ -135,7 +246,7 @@
         <button type="submit" class="nav-btn signout">Logout</button>
       </form>
 
-      <a href="{{ route('profile.show', ['username' => auth()->user()->name]) }}" class="nav-btn profile-icon" title="My Profile">
+      {{-- <a href="{{ route('profile.show', ['username' => auth()->user()->name]) }}" class="nav-btn profile-icon" title="My Profile">
         @if(!empty(auth()->user()->profile_image_url))
           <img
             src="{{ asset(ltrim(auth()->user()->profile_image_url, '/')) }}"
@@ -149,7 +260,7 @@
             <circle cx="12" cy="7" r="4" />
           </svg>
         @endif
-      </a>
+      </a> --}}
     @else
       <a href="{{ route('login') }}" class="nav-btn signin">Login / Register</a>
     @endauth
@@ -157,83 +268,159 @@
 </nav>
 
 <script>
-  document.addEventListener('DOMContentLoaded', function () {
-    const navDropdowns = document.querySelectorAll('.nav-dropdown');
-    navDropdowns.forEach(function (dropdown) {
-      dropdown.addEventListener('toggle', function () {
-        if (!dropdown.open) return;
-        navDropdowns.forEach(function (other) {
-          if (other !== dropdown) {
-            other.open = false;
-          }
-        });
-      });
+document.addEventListener('DOMContentLoaded', function () {
+  const root = document.querySelector('[data-nav-search]');
+  if (!root) return;
+
+  const form = root; // the form itself
+  const input = root.querySelector('[data-nav-search-input]');
+  const menu = root.querySelector('[data-nav-search-menu]');
+  const clearBtn = root.querySelector('[data-nav-search-clear]');
+  const typeButtons = Array.from(root.querySelectorAll('[data-search-type]'));
+
+  if (!input || !menu || !clearBtn) return;
+
+  let selectedSearchType = 'nft';
+
+  function openMenu(show) {
+    menu.classList.toggle('is-open', !!show);
+  }
+
+  function setSearchType(nextType) {
+    selectedSearchType = nextType;
+    typeButtons.forEach((btn) => {
+      const active = btn.dataset.searchType === nextType;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+  }
 
-    document.addEventListener('click', function (event) {
-      navDropdowns.forEach(function (dropdown) {
-        if (!dropdown.contains(event.target)) {
-          dropdown.open = false;
-        }
-      });
+  function updateIntentLabels() {
+    const query = input.value.trim();
+    const escapedQuery = escapeHtml(query);
+
+    typeButtons.forEach((btn) => {
+      const type = btn.dataset.searchType || 'nft';
+      if (!query) {
+        if (type === 'collection') btn.textContent = 'Search collections';
+        else if (type === 'user') btn.textContent = 'Search users';
+        else btn.textContent = 'Search NFTs';
+        return;
+      }
+
+      if (type === 'collection') {
+        btn.innerHTML = `Search '<span class="nav-search__option-query">${escapedQuery}</span>' Collection`;
+      } else if (type === 'user') {
+        btn.innerHTML = `Search '<span class="nav-search__option-query">${escapedQuery}</span>' User`;
+      } else {
+        btn.innerHTML = `Search '<span class="nav-search__option-query">${escapedQuery}</span>' NFT`;
+      }
     });
+  }
 
-    const searchRoot = document.querySelector('[data-nav-search]');
-    if (!searchRoot) return;
+  function routeByIntent(query, explicitType) {
+    const type = explicitType || selectedSearchType;
+    if (!query) return;
 
-    const input = searchRoot.querySelector('[data-nav-search-input]');
-    const menu = searchRoot.querySelector('[data-nav-search-menu]');
-    const clearBtn = searchRoot.querySelector('[data-nav-search-clear]');
-    const options = searchRoot.querySelectorAll('.nav-search__option');
+    if (type === 'collection') {
+      window.location.href = `/search/collections?q=${encodeURIComponent(query)}`;
+      return;
+    }
 
-    if (!input || !menu || !clearBtn) return;
+    if (type === 'user') {
+      window.location.href = `/users?q=${encodeURIComponent(query)}`;
+      return;
+    }
 
-    const escapeHtml = function (value) {
-      return value
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    };
+    window.location.href = `/search/nfts?q=${encodeURIComponent(query)}`;
+  }
 
-    const syncMenuState = function () {
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g,"&amp;")
+      .replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;")
+      .replace(/'/g,"&#039;");
+  }
+
+  function onInput() {
+    const query = input.value.trim();
+    updateIntentLabels();
+
+    clearBtn.classList.toggle('is-visible', !!query);
+
+    if (!query) {
+      openMenu(false);
+      return;
+    }
+    openMenu(true);
+  }
+
+  input.addEventListener('input', () => {
+    onInput();
+  });
+
+  input.addEventListener('focus', onInput);
+
+  clearBtn.addEventListener('click', () => {
+    input.value = '';
+    input.focus();
+    openMenu(false);
+    updateIntentLabels();
+  });
+
+  setSearchType('nft');
+  updateIntentLabels();
+  typeButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setSearchType(btn.dataset.searchType || 'nft');
       const query = input.value.trim();
-      const hasText = query.length > 0;
-      menu.classList.toggle('is-open', hasText && document.activeElement === input);
-      clearBtn.classList.toggle('is-visible', hasText);
-
-      options.forEach(function (option) {
-        const scope = option.dataset.searchScope || 'results';
-        if (!hasText) {
-          option.innerHTML = `<span class="nav-search__option-muted">Search</span> ${scope}`;
-          return;
-        }
-
-        const safeQuery = escapeHtml(query);
-        option.innerHTML = `<span class="nav-search__option-muted">Search</span> '<span class="nav-search__option-query">${safeQuery}</span>' <span class="nav-search__option-muted">${scope}</span>`;
-      });
-    };
-
-    input.addEventListener('focus', syncMenuState);
-    input.addEventListener('input', syncMenuState);
-
-    clearBtn.addEventListener('click', function () {
-      input.value = '';
-      input.focus();
-      syncMenuState();
-    });
-
-    options.forEach(function (option) {
-      option.addEventListener('click', function () {
-        menu.classList.remove('is-open');
-      });
-    });
-
-    document.addEventListener('click', function (event) {
-      if (!searchRoot.contains(event.target)) {
-        menu.classList.remove('is-open');
+      if (query) {
+        routeByIntent(query, btn.dataset.searchType || 'nft');
       }
     });
   });
+
+  // Press Enter: follow selected search intent
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+
+    const query = input.value.trim();
+    if (!query) return;
+    routeByIntent(query);
+  });
+
+  document.addEventListener('click', function(e) {
+    if (!root.contains(e.target)) openMenu(false);
+  });
+});
+
+document.addEventListener('DOMContentLoaded', function () {
+
+  const navDropdowns = document.querySelectorAll('.nav-dropdown');
+
+  // Only allow one dropdown open at a time
+  navDropdowns.forEach(function (dropdown) {
+    dropdown.addEventListener('toggle', function () {
+      if (!dropdown.open) return;
+
+      navDropdowns.forEach(function (other) {
+        if (other !== dropdown) {
+          other.open = false;
+        }
+      });
+    });
+  });
+
+  // Close dropdown when clicking outside
+  document.addEventListener('click', function (event) {
+    navDropdowns.forEach(function (dropdown) {
+      if (!dropdown.contains(event.target)) {
+        dropdown.open = false;
+      }
+    });
+  });
+
+});
 </script>
