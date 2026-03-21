@@ -16,45 +16,44 @@ class GoogleController extends Controller
         return Socialite::driver('google')->redirect();
     }
 
-    // Step 2: Handle the return from Google (NO try-catch, so we can see errors!)
-    public function handleGoogleCallback()
+   public function handleGoogleCallback()
     {
         $googleUser = Socialite::driver('google')->user();
         
-        // Look for an existing user with this exact email
-        $user = User::where('email', $googleUser->email)->first();
+        // 1. Bulletproof check: Look for them by Google ID first, then by Email
+        $user = User::where('google_id', $googleUser->id)
+                    ->orWhere('email', $googleUser->email)
+                    ->first();
 
         if ($user) {
-            // Returning User: Update Google ID just in case it was missing
+            // Update Google ID just in case they originally registered with an email & password
             if (!$user->google_id) {
                 $user->update(['google_id' => $googleUser->id]);
             }
 
+            // Log them in!
             Auth::login($user);
 
-            // Does this user need to set a real username?
-            // In your database, the username is stored in the 'name' column.
-            // If it's empty, or if it starts with our temporary 'G-' prefix, send to setup.
+            // Check if they abandoned the setup process previously
             if (empty($user->name) || str_starts_with($user->name, 'G-')) {
                 return redirect()->route('username.setup');
             }
 
-            // They are all set up! Send them home.
+            // They are fully set up! Normal login, go to homepage.
             return redirect()->route('homepage');
 
         } else {
-            // Brand New User! 
-            // We give them a temporary unique name so the database doesn't crash on empty/duplicate names.
+            // 2. Brand New User! First time ever clicking the button.
             $newUser = User::create([
-                'name' => 'G-' . $googleUser->id, // Temporary unique username
+                'name' => 'G-' . $googleUser->id, // Temporary name
                 'email' => $googleUser->email,
                 'google_id' => $googleUser->id,
-                'password' => null, // No password needed for Google users!
+                'password' => null,
             ]);
 
             Auth::login($newUser);
 
-            // Send them to pick their permanent username
+            // Force them to pick a name
             return redirect()->route('username.setup');
         }
     }

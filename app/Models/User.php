@@ -40,6 +40,7 @@ class User extends Authenticatable
         'nfts_public',
         'search_public',
         'google_id',
+        'receives_email_notifications',
 
     ];
 
