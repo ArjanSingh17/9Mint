@@ -19,7 +19,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <img src="{{ asset('img/logo.png') }}" alt="9Mint Logo">
+            <img src="{{ $message->embed(public_path('images/9mint.png')) }}" alt="9Mint Logo">
             <h2>New Notification</h2>
         </div>
         <div class="content">

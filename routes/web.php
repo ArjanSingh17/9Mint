@@ -136,6 +136,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/chat/user', [ConversationController::class, 'inbox'])->middleware('auth')->name('chat.user.inbox');
     Route::patch('/profile', [AuthController::class, 'updateProfile'])->name('profile.update');
     Route::patch('/profile/password', [AuthController::class, 'updatePassword'])->name('password.update');
+    Route::patch('/profile/email-preferences', [AuthController::class, 'updateEmailPreferences'])->name('profile.email-preferences.update');
     Route::get('/chat/enter/{receiverId}', [ConversationController::class, 'enterConversation'])->middleware('auth')->name('chat.enter');
     Route::get('/setup-username', fn() => view('auth.setup-username'))->name('username.setup');
     Route::post('/setup-username', [GoogleController::class, 'updateUsername'])->name('username.update');

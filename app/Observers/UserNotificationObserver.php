@@ -3,6 +3,8 @@
 namespace App\Observers;
 
 use App\Models\UserNotification;
+use App\Mail\NewNotificationMail;
+use Illuminate\Support\Facades\Mail;
 
 class UserNotificationObserver
 {
@@ -14,8 +16,8 @@ class UserNotificationObserver
         // 1. Get the user this notification belongs to
         $user = $notification->user; 
 
-        // 2. Check if the user exists AND if their email switch is flipped to 'true'
-        if ($user && $user->receives_email_notifications) {
+        // 2. SAFETY CHECK: Ensure user exists, has an email, AND has notifications turned ON
+        if ($user && !empty($user->email) && $user->receives_email_notifications) {
             
             // 3. Package the data for our email template
             $data = [
