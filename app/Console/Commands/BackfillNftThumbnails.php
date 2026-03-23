@@ -16,6 +16,8 @@ class BackfillNftThumbnails extends Command
 
     public function handle(): int
     {
+        ini_set('memory_limit', '512M');
+
         $query = Nft::query();
         $collectionId = $this->option('collection-id');
 
@@ -24,6 +26,9 @@ class BackfillNftThumbnails extends Command
         }
 
         $total = $query->count();
+        $animatedGifCount = (clone $query)
+            ->whereRaw('LOWER(image_url) LIKE ?', ['%.gif'])
+            ->count();
 
         if ($total === 0) {
             $scope = ! empty($collectionId) ? " in collection #{$collectionId}" : '';
@@ -33,6 +38,12 @@ class BackfillNftThumbnails extends Command
 
         $scope = ! empty($collectionId) ? " in collection #{$collectionId}" : '';
         $this->info("Checking {$total} NFT(s){$scope}...");
+
+        if ($animatedGifCount > 0 && ! ThumbnailService::supportsAnimatedGifThumbnails()) {
+            $missing = implode(', ', ThumbnailService::missingAnimationDependencies());
+            $this->warn("Animated GIF support is unavailable. Missing tooling: {$missing}. {$animatedGifCount} animated NFT(s) in this run will be generated as static WebP thumbnails.");
+        }
+
         $bar = $this->output->createProgressBar($total);
         $bar->start();
 
