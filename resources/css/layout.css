@@ -37,3 +37,18 @@ body {
     margin: 0 6px;
 }
 
+@media (max-width: 600px) {
+    .page-container {
+        padding: 12px 10px;
+    }
+
+    .site-footer {
+        padding: 14px 12px;
+        font-size: 0.8rem;
+    }
+
+    .site-footer a {
+        margin: 0 4px;
+    }
+}
+

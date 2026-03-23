@@ -9,11 +9,13 @@ body {
     max-width: 980px;
     margin: 0 auto;
 }
+
 #trending-section h2 {
     margin-bottom: 8px;
     font-size: 3rem;
     color: var(--text-main);
 }
+
 .trending-subtitle {
     font-size: 1.1rem;
     color: var(--subtext-color);
@@ -26,101 +28,54 @@ body {
     margin-top: 40px;
 }
 
-.trending-table-wrap {
-    overflow-x: auto;
-}
-
-.trending-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.95rem;
-    text-align: left;
-}
-
-.trending-table thead th {
-    padding: 10px 8px;
-    border-bottom: 2px solid var(--border-soft);
-    color: var(--subtext-color);
-    font-weight: 600;
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-
-.trending-table tbody tr {
-    transition: background 0.15s ease;
-}
-
-.trending-table tbody tr:hover {
-    background: var(--surface-panel);
-}
-
-.trending-table tbody td {
-    padding: 12px 8px;
-    border-bottom: 1px solid var(--border-soft);
-    vertical-align: middle;
-}
-
-.trending-rank {
+.trending-rank-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 3;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.8);
+    color: #fff;
+    font-size: 13px;
     font-weight: 700;
-    font-size: 1.1rem;
-    width: 40px;
-    text-align: center;
-    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid var(--border-soft);
 }
 
-.trending-image {
-    width: 60px;
+.trending-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 0;
 }
 
-.trending-image img {
-    width: 50px;
-    height: 50px;
-    object-fit: cover;
-    border-radius: 8px;
-    display: block;
-}
-
-.trending-name a {
-    color: var(--text-main);
-    text-decoration: none;
+.trending-sales-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
     font-weight: 600;
-}
-
-.trending-name a:hover {
+    background: color-mix(in srgb, var(--link-hover) 20%, transparent);
     color: var(--link-hover);
-    text-decoration: underline;
+    white-space: nowrap;
 }
 
-.trending-collection a {
+.trending-collection-name {
+    font-size: 0.8rem;
     color: var(--subtext-color);
-    text-decoration: none;
-}
-
-.trending-collection a:hover {
-    color: var(--link-hover);
-    text-decoration: underline;
-}
-
-.trending-sales {
-    font-weight: 700;
-    color: var(--price-color);
-    text-align: center;
-    width: 60px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 @media (max-width: 600px) {
-    .trending-col-collection,
-    .trending-collection {
-        display: none;
-    }
-
-    .trending-table {
-        font-size: 0.85rem;
-    }
-
-    .trending-image img {
-        width: 40px;
-        height: 40px;
+    #trending-section h2 {
+        font-size: 2rem;
     }
 }

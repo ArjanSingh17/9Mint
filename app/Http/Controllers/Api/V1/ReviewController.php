@@ -26,10 +26,37 @@ class ReviewController extends Controller
 
     public function highRated()
     {
-        $reviews = DB::table('reviews')
+        $baseQuery = DB::table('reviews');
+
+        $hasPreferredReviews = (clone $baseQuery)
             ->where('rating', '>=', 4)
+            ->exists();
+
+        $reviews = $baseQuery
+            ->when($hasPreferredReviews, function ($query) {
+                $query->where('rating', '>=', 4);
+            })
+            ->orderByDesc('rating')
+            ->orderByDesc('created_at')
             ->get();
 
         return response()->json($reviews);
+    }
+
+    public function destroy(Request $request, int $reviewId)
+    {
+        $user = $request->user();
+
+        if (! $user || ! $user->canAccessAdminFeatures()) {
+            abort(403);
+        }
+
+        $deleted = DB::table('reviews')->where('id', $reviewId)->delete();
+
+        if (! $deleted) {
+            abort(404);
+        }
+
+        return back()->with('status', 'Website review deleted.');
     }
 }

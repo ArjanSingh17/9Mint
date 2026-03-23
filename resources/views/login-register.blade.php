@@ -4,6 +4,58 @@
 
 @push('styles')
   @vite('resources/css/pages/app-pages.css')
+  <style>
+    /* Styling for the Google Button to match your theme */
+    .google-btn-container {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    
+    .or-separator {
+      width: 100%;
+      text-align: center;
+      border-bottom: 1px solid var(--border-soft);
+      line-height: 0.1em;
+      margin: 10px 0 20px;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+    }
+    
+    .or-separator span {
+      background: var(--surface-panel);
+      padding: 0 10px;
+    }
+
+    .google-auth-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border-soft);
+      border-radius: 5px;
+      background: color-mix(in srgb, var(--surface-panel) 88%, var(--surface-input) 12%);
+      color: var(--text-main);
+      text-decoration: none;
+      font-weight: 500;
+      box-shadow: var(--shadow-elevated);
+      transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+    }
+
+    .google-auth-btn:hover {
+      background: color-mix(in srgb, var(--surface-input) 82%, var(--surface-panel) 18%);
+      border-color: color-mix(in srgb, var(--link-hover) 40%, var(--border-soft) 60%);
+      color: var(--link-hover);
+    }
+
+    .google-auth-btn img {
+      width: 18px;
+      height: 18px;
+      margin-right: 10px;
+    }
+  </style>
 @endpush
 
 @section('content')
@@ -29,7 +81,6 @@
 
       <form method="POST" action="{{ url('/login') }}">
         @csrf
-        {{-- Credentials --}}
         <input type="text" name="name" placeholder="Username" value="{{ old('name') }}" required autocomplete="username">
         <input type="password" name="password" placeholder="Password" required autocomplete="current-password">
         <label class="remember">
@@ -38,8 +89,17 @@
         <button type="submit">Login</button>
       </form>
 
-      <p class="auth-signup-prompt" id="auth-signup-prompt">
-        Dont have an account yet?
+      {{-- Google Login Option --}}
+      <div class="google-btn-container">
+        <div class="or-separator"><span>OR</span></div>
+        <a href="{{ route('google.login') }}" class="google-auth-btn">
+          <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google">
+          Sign in with Google
+        </a>
+      </div>
+
+      <p class="auth-signup-prompt" id="auth-signup-prompt" style="margin-top: 25px;">
+        Don't have an account yet?
         <a href="#" id="show-register-link">Sign up now.</a>
       </p>
 
@@ -66,16 +126,24 @@
 
       <form method="POST" action="{{ url('/register') }}">
         @csrf
-        {{-- Fields --}}
         <input type="text" name="name" placeholder="Username" value="{{ old('name') }}" required maxlength="80" autocomplete="username" pattern="[A-Za-z0-9\-]+">
         <input type="email" name="email" placeholder="Email" value="{{ old('email') }}" required autocomplete="email">
-        <input type="password" name="password" placeholder="Password" required minlength="8" autocomplete="new-password"> {{-- min length --}}
+        <input type="password" name="password" placeholder="Password" required minlength="8" autocomplete="new-password">
         <input type="password" name="password_confirmation" placeholder="Confirm Password" required autocomplete="new-password">
         <button type="submit">Register</button>
       </form>
+
+      {{-- Google Register Option --}}
+      <div class="google-btn-container">
+        <div class="or-separator"><span>OR</span></div>
+        <a href="{{ route('google.login') }}" class="google-auth-btn">
+          <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google">
+          Sign up with Google
+        </a>
+      </div>
     </div>
-</div>
   </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -116,4 +184,3 @@
   });
 </script>
 @endpush
-

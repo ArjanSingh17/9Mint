@@ -85,8 +85,9 @@
                         {{ $isLiked ? '♥' : '♡' }}
                     </button>
                     <a href="{{ route('nfts.show', ['slug' => $nft->slug]) }}">
-                        <div class="nft-collection-thumb">
-                            <img src="{{ asset(ltrim($nft->thumbnail_url ?? $nft->image_url, '/')) }}" alt="{{ $nft->name }}" />
+                        @php $thumbUrl = asset(ltrim($nft->thumbnail_url ?? $nft->image_url, '/')); @endphp
+                        <div class="nft-collection-thumb" style="--thumb-bg-image: url('{{ $thumbUrl }}');">
+                            <img src="{{ $thumbUrl }}" alt="{{ $nft->name }}" />
                         </div>
                         <div class="nft-collection-meta">
                             <h3>{{ $nft->name }}</h3>

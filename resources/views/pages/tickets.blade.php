@@ -33,7 +33,7 @@ public function loadTickets()
     $query = Ticket::where('id', $ticketId);
     
   
-    if (auth()->user()->role !== 'admin') {
+    if (! auth()->user()->canAccessAdminFeatures()) {
         $query->where('user_id', auth()->id());
     }
     
@@ -53,14 +53,14 @@ public function loadTickets()
     $query = Ticket::where('id', $ticketId);
     
    
-    if (auth()->user()->role !== 'admin') {
+    if (! auth()->user()->canAccessAdminFeatures()) {
         $query->where('user_id', auth()->id());
     }
     
     $ticket = $query->firstOrFail();
 
   
-    if (auth()->user()->role === 'admin' && $ticket->status === 'open') {
+    if (auth()->user()->canAccessAdminFeatures() && $ticket->status === 'open') {
         $ticket->update(['status' => 'pending']);
     }
 

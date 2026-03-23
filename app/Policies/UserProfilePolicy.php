@@ -16,7 +16,7 @@ public function view(User $user, User $targetUser): bool
     }
 
     // Admin Management (Admin with explicit permission)
-    if ($user->hasRole('admin') && $user->can('manage_users')) {
+    if ($user->canAccessAdminFeatures() && $user->can('manage_users')) {
         return true;
     }
 
@@ -31,7 +31,7 @@ public function update(User $user, User $targetUser): bool
         return true; 
     }
 
-    if ($user->hasRole('admin') && $user->can('manage_users')) {
+    if ($user->canAccessAdminFeatures() && $user->can('manage_users')) {
         return true;
     }
 

@@ -52,7 +52,7 @@ const Chart = ({ points = [], currency }) => {
     const latestX = toX(points.length - 1);
     const latestY = toY(latest.value);
     const tickColor = 'var(--chart-tick-color)';
-    const gridColor = 'rgba(255, 255, 255, 0.12)';
+    const gridColor = 'var(--border-soft)';
     const fontSize = 11;
     const formatTickValue = (value) => formatMoney(value, currency);
     const formatTickDate = (value) => {

@@ -21,20 +21,35 @@ class ThumbnailService
             return null;
         }
 
-        $manager = new ImageManager(new GdDriver());
-        $image = $manager->read($sourceAbsolutePath);
-
-        // Scale down so the longest edge is MAX_EDGE, keep aspect ratio
-        $image->scaleDown(self::MAX_EDGE, self::MAX_EDGE);
-
         $filename = $prefix . '-' . Str::uuid() . '.webp';
-
         $targetDir = public_path($outputDir);
         if (! is_dir($targetDir)) {
             mkdir($targetDir, 0755, true);
         }
 
         $targetPath = $targetDir . DIRECTORY_SEPARATOR . $filename;
+
+        $isGif = strtolower((string) pathinfo($sourceAbsolutePath, PATHINFO_EXTENSION)) === 'gif';
+
+        // Prefer Imagick for GIF thumbnails so animated sources stay animated in WebP output.
+        if ($isGif && class_exists(\Imagick::class)) {
+            try {
+                $imagickManager = new ImageManager(new ImagickDriver());
+                $image = $imagickManager->read($sourceAbsolutePath);
+                $image->scaleDown(self::MAX_EDGE, self::MAX_EDGE);
+                $image->toWebp(quality: 80)->save($targetPath);
+
+                return '/' . trim($outputDir, '/') . '/' . $filename;
+            } catch (\Throwable $e) {
+                // Fall back to GD static rendering below.
+            }
+        }
+
+        $gdManager = new ImageManager(new GdDriver());
+        $image = $gdManager->read($sourceAbsolutePath);
+
+        // Scale down so the longest edge is MAX_EDGE, keep aspect ratio
+        $image->scaleDown(self::MAX_EDGE, self::MAX_EDGE);
         $image->toWebp(quality: 80)->save($targetPath);
 
         return '/' . trim($outputDir, '/') . '/' . $filename;
@@ -107,5 +122,45 @@ class ThumbnailService
         }
 
         return null;
+    }
+
+    public static function supportsAnimatedGifThumbnails(): bool
+    {
+        return class_exists(\Imagick::class);
+    }
+
+    /**
+     * Report commonly expected animation tools so the caller can produce a helpful warning.
+     *
+     * Note: the current thumbnail pipeline preserves GIF animation via the PHP Imagick extension.
+     */
+    public static function missingAnimationDependencies(): array
+    {
+        $missing = [];
+
+        if (! class_exists(\Imagick::class)) {
+            $missing[] = 'PHP Imagick extension';
+        }
+
+        if (! self::commandExists('magick')) {
+            $missing[] = 'ImageMagick CLI (magick)';
+        }
+
+        if (! self::commandExists('ffmpeg')) {
+            $missing[] = 'FFmpeg (ffmpeg)';
+        }
+
+        return $missing;
+    }
+
+    private static function commandExists(string $command): bool
+    {
+        $checkCommand = PHP_OS_FAMILY === 'Windows'
+            ? sprintf('where %s 2>NUL', escapeshellarg($command))
+            : sprintf('command -v %s 2>/dev/null', escapeshellarg($command));
+
+        $output = @shell_exec($checkCommand);
+
+        return is_string($output) && trim($output) !== '';
     }
 }

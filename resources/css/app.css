@@ -112,6 +112,27 @@
     background: color-mix(in srgb, var(--surface-main) 40%, transparent);
 }
 
+.nav-dropdown--notifications > summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    line-height: 1;
+    padding: 4px 6px;
+}
+
+.nav-links__menu--notifications {
+    min-width: 320px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.nav-notification-empty {
+    display: block;
+    padding: 10px 12px;
+    text-align: center;
+}
+
 .nav-auth {
     display: flex;
     gap: 12px; /* tweak spacing */
@@ -189,7 +210,7 @@
     text-align: left;
     border: none;
     background: transparent;
-    color: var(--text-main);
+    color: var(--text-secondary);
     padding: 12px 14px;
     font-size: 14px;
     cursor: pointer;
@@ -201,7 +222,7 @@
 
 .nav-search__option-query {
     color: var(--text-main);
-    font-weight: 600;
+    font-weight: 400;
 }
 
 .nav-search__option + .nav-search__option {
@@ -212,28 +233,269 @@
     background: color-mix(in srgb, var(--surface-main) 35%, transparent);
 }
 
+.nav-search__option.is-active {
+    color: var(--text-secondary);
+    background: color-mix(in srgb, var(--surface-main) 45%, transparent);
+    font-weight: 500;
+}
+
 .basket-btn {
     position: relative;
     background: transparent;
     border: none;
     cursor: pointer;
-    font-size: 22px;
-    padding: 4px;
+    font-size: 28px;
+    padding: 6px;
+    line-height: 1;
 }
 
+.nav-auth__basket-link {
+    display: inline-flex;
+    align-items: center;
+}
+
+.nav-dropdown--notifications {
+    margin-left: -5px;
+}
+
+/* ── Collapsible wrapper (transparent on desktop) ── */
+.nav-collapsible {
+    display: contents;
+}
+
+/* ── Hamburger toggle (hidden on desktop) ── */
+.nav-hamburger {
+    display: none;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 6px;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 2;
+}
+
+.nav-hamburger__bar {
+    display: block;
+    width: 24px;
+    height: 2.5px;
+    border-radius: 2px;
+    background: var(--nav-text);
+    transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.nav-hamburger[aria-expanded="true"] .nav-hamburger__bar:nth-child(1) {
+    transform: translateY(7.5px) rotate(45deg);
+}
+
+.nav-hamburger[aria-expanded="true"] .nav-hamburger__bar:nth-child(2) {
+    opacity: 0;
+}
+
+.nav-hamburger[aria-expanded="true"] .nav-hamburger__bar:nth-child(3) {
+    transform: translateY(-7.5px) rotate(-45deg);
+}
+
+/* Quick-actions row (cart + bell) — always visible, positioned by mobile layout */
+.nav-quick-actions {
+    display: none;
+    align-items: center;
+    gap: 4px;
+}
+
+/* ── Hamburger / collapsible breakpoint ── */
 @media (max-width: 1120px) {
+    .navbar {
+        flex-wrap: wrap;
+        padding: 8px 12px;
+        gap: 0;
+        align-items: center;
+    }
+
+    .logo-container {
+        flex: 0 0 auto;
+    }
+
+    .nav-hamburger {
+        display: flex;
+        order: 3;
+    }
+
+    .nav-quick-actions {
+        display: flex;
+        margin-left: auto;
+        order: 2;
+        gap: 2px;
+    }
+
+    .nav-quick-actions .nav-dropdown--notifications > summary::after {
+        content: none;
+    }
+
+    .nav-quick-actions .nav-links__menu--notifications {
+        right: 0;
+        left: auto;
+        min-width: 280px;
+    }
+
+    .nav-collapsible {
+        display: none;
+        flex-direction: column;
+        width: 100%;
+        order: 10;
+        gap: 8px;
+        padding: 12px 0 4px;
+        border-top: 1px solid var(--border-soft);
+        margin-top: 8px;
+    }
+
+    .nav-collapsible.is-open {
+        display: flex;
+    }
+
+    .nav-links {
+        flex-direction: column;
+        gap: 0;
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .nav-links .nav-dropdown > summary {
+        display: block;
+        padding: 10px 4px;
+        border-bottom: 1px solid var(--border-soft);
+    }
+
+    .nav-links .nav-links__menu {
+        position: static;
+        box-shadow: none;
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        padding-left: 16px;
+    }
+
+    .nav-links .nav-links__menu a {
+        padding: 8px 4px;
+    }
+
     .nav-search {
         position: relative;
         left: auto;
         transform: none;
-        order: 4;
         width: 100%;
         min-width: 0;
-        margin: 10px 0 0;
+        margin: 0;
+        order: 5;
     }
 
     .nav-auth {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 8px;
         margin-left: 0;
+        width: 100%;
+        order: 6;
+    }
+
+    .nav-auth__desktop-only {
+        display: none !important;
+    }
+
+    .wallet-switcher {
+        width: 100%;
+    }
+
+    .nav-btn {
+        font-size: 13px;
+        padding: 7px 12px;
+    }
+
+    .nav-links__menu--notifications {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        top: auto;
+        transform: none;
+        min-width: 0;
+        width: auto;
+        max-height: 70vh;
+        overflow-y: auto;
+    }
+}
+
+/* ── Smaller mobile refinements ── */
+@media (max-width: 768px) {
+    .logo-container .logo-image,
+    .logo-image {
+        height: 48px;
+        width: auto;
+        padding: 4px;
+    }
+
+    .nav-quick-actions .basket-btn {
+        font-size: 22px;
+        padding: 4px;
+    }
+
+    .nav-quick-actions .nav-dropdown--notifications > summary {
+        font-size: 20px;
+    }
+}
+
+/* ── Small-screen general fixes ── */
+@media (max-width: 600px) {
+    .page-container {
+        padding: 12px 10px;
+    }
+
+    h1 {
+        font-size: 1.6rem;
+    }
+
+    #NFT_collections h2,
+    #trending-section h2 {
+        font-size: 1.8rem;
+    }
+
+    .nft-filter-bar {
+        padding: 12px 14px;
+        gap: 8px;
+    }
+
+    .nft-filter-group {
+        flex: 1 1 100%;
+    }
+
+    .profile-page,
+    .orders-page,
+    .basket-page {
+        padding: 24px 14px;
+    }
+
+    .basket-content {
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .basket-item {
+        flex-direction: column;
+        text-align: center;
+        gap: 12px;
+    }
+
+    .basket-item-qty {
+        margin-left: 0;
+    }
+
+    .basket-item-price {
+        width: auto;
+        text-align: center;
+    }
+
+    .theme-fab-stack {
+        left: 10px;
+        bottom: 10px;
     }
 }
 
@@ -691,14 +953,44 @@ p {
     width: 100%;
     aspect-ratio: 1 / 1.4;
     overflow: hidden;
+    position: relative;
+    isolation: isolate;
+    background: color-mix(in srgb, var(--surface-input) 70%, #000 30%);
+}
+
+.nft-collection-thumb::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--thumb-bg-image);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    filter: blur(18px) saturate(0.95);
+    transform: scale(1.12);
+    opacity: 0.9;
+    z-index: 0;
+}
+
+.nft-collection-thumb::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        rgba(10, 14, 24, 0.12) 0%,
+        rgba(10, 14, 24, 0.18) 100%
+    );
+    z-index: 1;
 }
 
 .nft-collection-thumb img {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    background: color-mix(in srgb, var(--surface-input) 70%, #000 30%);
     display: block;
+    position: relative;
+    z-index: 2;
 }
 
 .nft-collection-meta {
@@ -757,81 +1049,352 @@ p {
     .nft-detail {
         grid-template-columns: 1fr;
     }
+
+    .nft-detail__header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .nft-detail__rating {
+        align-items: flex-start;
+    }
+
+    .nft-detail__rating-text {
+        text-align: left;
+    }
+
+    .nft-detail__price-card {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+
+    .nft-detail__cta {
+        width: 100%;
+    }
+
+    .nft-detail__buy-btn {
+        width: 100%;
+    }
+
+    .nft-detail__meta-row {
+        gap: 10px;
+    }
+}
+
+.nft-detail__media {
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .nft-detail__media img {
     width: 100%;
     border-radius: 12px;
     object-fit: cover;
+    display: block;
 }
 
 .nft-detail__info-panel {
     background: var(--surface-panel);
     border-radius: 12px;
-    padding: 20px 24px;
+    padding: 28px 28px 24px;
     height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    text-align: left;
 }
 
-.nft-detail__info h1 {
-    margin-top: 0;
+/* ── Header: title + collection badge ── */
+.nft-detail__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 12px;
 }
 
-.nft-detail__collection {
-    margin: 0 0 10px;
+.nft-detail__header-main {
+    min-width: 0;
 }
 
-.nft-detail__description {
-    margin: 10px 0 16px;
+.nft-detail__header h1 {
+    margin: 0 0 6px;
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: left;
 }
 
-.nft-detail__marketplace-note {
-    margin: 6px 0 10px;
-    font-size: 0.85rem;
-    color: var(--subtext-color);
+.nft-detail__rating {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    flex-shrink: 0;
+    padding-top: 2px;
 }
 
-.nft-detail__marketplace-note a {
-    color: var(--link-hover);
+.nft-detail__rating-stars {
+    position: relative;
+    display: inline-block;
+    font-size: 1.1875rem;
+    line-height: 1;
+    letter-spacing: 0.08em;
+}
+
+.nft-detail__rating-stars-base {
+    color: color-mix(in srgb, var(--text-muted) 70%, transparent);
+}
+
+.nft-detail__rating-stars-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--rating-fill, 0%);
+    overflow: hidden;
+    white-space: nowrap;
+    color: #f5a623;
+}
+
+.nft-detail__rating-text {
+    font-size: 0.925rem;
     font-weight: 600;
+    color: var(--subtext-color);
+    text-align: right;
+    line-height: 1;
+}
+
+.nft-detail__rating-text span {
+    color: var(--text-muted);
+    font-size: 0.9em;
+}
+
+.nft-detail__collection-link {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--link-hover);
+    text-decoration: none;
+    border: 1px solid var(--border-soft);
+    border-radius: 20px;
+    padding: 2px 10px;
+    transition: background 0.15s, color 0.15s;
+}
+
+.nft-detail__collection-link:hover {
+    background: var(--link-hover);
+    color: #fff;
+}
+
+/* ── Description ── */
+.nft-detail__description {
+    margin: 0 0 16px;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--subtext-color);
+    text-align: left;
+}
+
+/* ── Metadata row ── */
+.nft-detail__meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 20px;
+    padding: 12px 14px;
+    background: var(--surface-muted);
+    border-radius: 10px;
+    border: 1px solid var(--border-soft);
+}
+
+.nft-detail__meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 70px;
+    flex: 1;
+}
+
+.nft-detail__meta-label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+}
+
+.nft-detail__meta-value {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.nft-detail__meta-value a {
+    color: var(--link-hover);
     text-decoration: none;
 }
 
-.nft-detail__seller-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
+.nft-detail__meta-value a:hover {
+    text-decoration: underline;
+}
+
+.nft-detail__meta-contact {
+    justify-content: flex-end;
+    align-items: flex-end;
+    flex: 0 0 auto;
 }
 
 .nft-detail__contact-btn {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    border: none;
-    padding: 0;
-    font-size: 0.85rem;
+    gap: 4px;
+    border: 1px solid var(--border-soft);
+    padding: 4px 12px;
+    font-size: 0.78rem;
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
     background: transparent;
+    border-radius: 6px;
     color: var(--subtext-color);
+    transition: color 0.15s, border-color 0.15s;
 }
 
 .nft-detail__contact-btn:hover {
     color: var(--text-main);
+    border-color: var(--text-muted);
 }
 
 .nft-detail__inline-contact-form {
     display: inline;
 }
 
-.nft-detail__prices ul {
-    margin: 8px 0 16px;
-    padding-left: 18px;
+/* ── Price card ── */
+.nft-detail__price-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 4px 0 0;
+    margin-bottom: 16px;
 }
 
-.nft-detail__prices h3 {
-    margin-top: 18px;
+.nft-detail__price-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.nft-detail__price-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+}
+
+.nft-detail__price-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--price-color);
+    line-height: 1.2;
+}
+
+.nft-detail__cta {
+    flex-shrink: 0;
+}
+
+.nft-detail__buy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 28px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    text-decoration: none;
+    background: var(--link-hover);
+    color: #fff;
+    transition: background 0.15s, transform 0.1s;
+}
+
+.nft-detail__buy-btn:hover {
+    background: color-mix(in srgb, var(--link-hover) 85%, #000 15%);
+    transform: translateY(-1px);
+}
+
+.nft-detail__buy-btn:active {
+    transform: translateY(0);
+}
+
+.nft-detail__buy-btn--disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: var(--surface-muted);
+    color: var(--text-muted);
+}
+
+.nft-detail__buy-btn--disabled:hover {
+    background: var(--surface-muted);
+    transform: none;
+}
+
+.nft-detail__buy-form {
+    display: inline;
+}
+
+/* ── Currency grid ── */
+.nft-detail__currencies {
+    margin-bottom: 8px;
+}
+
+.nft-detail__currencies-title {
+    margin: 0 0 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+}
+
+.nft-detail__currency-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 8px;
+}
+
+.nft-detail__currency-chip {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 8px 12px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-soft);
+    border-radius: 8px;
+    transition: border-color 0.15s;
+}
+
+.nft-detail__currency-chip:hover {
+    border-color: var(--link-hover);
+}
+
+.nft-detail__currency-code {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+
+.nft-detail__currency-amount {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-main);
 }
 
 .token-strip-list {
@@ -915,40 +1478,97 @@ p {
 
 /* Marketplace section */
 #nft-market {
-    margin-top: 40px;
-    padding: 20px;
+    margin-top: 32px;
+    padding: 24px;
     background: var(--surface-panel);
-    border-radius: 12px;
+    border: 1px solid var(--border-soft);
+    border-radius: 14px;
+}
+
+#nft-market h2 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    text-align: left;
+}
+
+#nft-market h3 {
+    margin: 0 0 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
 }
 
 .nft-market__header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
     flex-wrap: wrap;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border-soft);
 }
 
 .nft-market__controls {
     display: flex;
-    gap: 12px;
+    gap: 10px;
     align-items: center;
     flex-wrap: wrap;
 }
 
+.nft-market__controls select {
+    padding: 5px 8px;
+    border: 1px solid var(--border-soft);
+    border-radius: 8px;
+    background: var(--surface-muted);
+    color: var(--text-main);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
 .nft-market__range button {
-    margin-left: 6px;
+    margin-left: 4px;
+    padding: 5px 12px;
+    border: 1px solid var(--border-soft);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--subtext-color);
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.nft-market__range button:hover {
+    color: var(--text-main);
+    border-color: color-mix(in srgb, var(--link-hover) 45%, var(--border-soft) 55%);
 }
 
 .nft-market__range button.active {
     font-weight: 700;
+    background: var(--link-hover);
+    color: #fff;
+    border-color: var(--link-hover);
+}
+
+.nft-market__range button.active:hover {
+    background: color-mix(in srgb, var(--link-hover) 85%, #000 15%);
+    border-color: color-mix(in srgb, var(--link-hover) 85%, #000 15%);
+}
+
+.nft-market__history {
+    margin-bottom: 24px;
 }
 
 .nft-market__chart {
-    background: color-mix(in srgb, var(--surface-panel) 85%, #000 15%);
+    background: var(--surface-muted);
+    border: 1px solid var(--border-soft);
     border-radius: 10px;
-    padding: 12px;
-    min-height: 260px;
+    padding: 14px 14px 8px;
+    min-height: 240px;
     aspect-ratio: 600 / 220;
     display: flex;
     flex-direction: column;
@@ -962,6 +1582,8 @@ p {
     align-items: center;
     justify-content: center;
     color: var(--subtext-color);
+    font-size: 0.88rem;
+    text-align: center;
 }
 
 .nft-market__chart svg {
@@ -971,54 +1593,77 @@ p {
 }
 
 .nft-market__chart-meta {
-    margin-bottom: 8px;
-    color: var(--subtext-color);
-    font-size: 0.9rem;
+    margin-bottom: 6px;
+    color: var(--link-hover);
+    font-size: 0.85rem;
+    font-weight: 600;
 }
 
 .nft-market__listings-table {
-    margin-top: 14px;
+    margin-top: 8px;
+}
+
+.nft-market__listings-table > p {
+    color: var(--subtext-color);
+    font-size: 0.88rem;
+    text-align: center;
+    padding: 20px 0;
+    margin: 0;
 }
 
 .nft-market__table {
     display: grid;
-    gap: 8px;
+    gap: 0;
 }
 
 .nft-market__row {
     display: grid;
-    grid-template-columns: 1.5fr 1fr 1fr;
+    grid-template-columns: 1.5fr 1fr auto;
     gap: 12px;
     align-items: center;
-    padding: 10px 12px;
-    background: var(--surface-panel);
-    border-radius: 8px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-soft);
+    transition: background 0.12s;
+}
+
+.nft-market__row:last-child {
+    border-bottom: none;
+}
+
+.nft-market__row:not(.header):hover {
+    background: var(--surface-muted);
 }
 
 .nft-market__row.header {
     background: transparent;
     font-weight: 700;
-    color: var(--subtext-color);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-soft);
 }
 
 .nft-market__cell.name span {
     display: block;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     color: var(--subtext-color);
 }
 
 .nft-market__cell.name a {
     color: var(--link-hover);
     text-decoration: none;
+    font-weight: 600;
 }
 
-.nft-detail .Add-to-basket {
-    background: var(--link-hover);
-    color: #fff;
+.nft-market__cell.name a:hover {
+    text-decoration: underline;
 }
 
-.nft-detail .Add-to-basket:hover {
-    background: color-mix(in srgb, var(--link-hover) 85%, #000 15%);
+.nft-market__cell.price {
+    font-weight: 600;
+    font-size: 0.92rem;
 }
 
 .nft-market__cell.action button,
@@ -1028,28 +1673,32 @@ p {
     justify-content: center;
     border: none;
     border-radius: 8px;
-    padding: 8px 12px;
+    padding: 7px 16px;
+    font-size: 0.82rem;
     font-weight: 600;
     text-decoration: none;
     background: var(--link-hover);
     color: #fff;
     cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
 }
 
 .nft-market__cell.action button:hover,
 .nft-market__cell.action a:hover {
     background: color-mix(in srgb, var(--link-hover) 85%, #000 15%);
+    transform: translateY(-1px);
 }
 
 .nft-market__contact-btn {
     margin-left: 0;
     border: none;
     padding: 0;
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     font-weight: 600;
     background: transparent;
     color: var(--subtext-color);
     cursor: pointer;
+    transition: color 0.15s;
 }
 
 .nft-market__contact-btn:hover {
@@ -1353,12 +2002,53 @@ html.light-mode .homepage-subtitle {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
+.theme-fab-stack {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 1200;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.theme-fab-stack .theme-fab {
+  position: static;
+}
+
+.theme-fab-stack__form {
+  margin: 0;
+}
+
 .theme-fab {
   left: 16px;
 }
 
 .friend-fab {
   right: 16px;
+}
+
+.theme-fab--admin-mode {
+  width: auto;
+  min-width: 56px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: #171734;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.theme-fab--admin-mode:hover {
+  background: #101023;
+}
+
+.theme-fab__mode-label {
+  line-height: 1;
 }
 
 .theme-fab:hover,
@@ -1451,102 +2141,204 @@ html.light-mode .homepage-subtitle {
     color: gold;
 }
 
+/* ── Reviews section ── */
 .review-divider {
-    margin: 60px 0 30px 0;
+    margin: 40px 0 0;
+    border: none;
+    border-top: 1px solid var(--border-soft);
 }
 
 .nft-reviews-section {
     max-width: 800px;
-    margin: 0 auto 80px auto;
+    margin: 0 auto 60px auto;
+    padding-top: 28px;
+}
+
+.nft-reviews-section > h3 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin: 0 0 18px;
+    text-align: left;
 }
 
 .review-summary {
-    margin-bottom: 25px;
-    font-size: 18px;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 20px;
+    font-size: 0.92rem;
+    color: var(--subtext-color);
+}
+
+.review-summary strong {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1;
 }
 
 .review-card {
-    background: #0f1b45;
-    padding: 20px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-soft);
+    padding: 18px 20px;
     border-radius: 12px;
-    margin-bottom: 20px;
+    margin-bottom: 12px;
+    transition: border-color 0.15s;
+}
+
+.review-card:hover {
+    border-color: color-mix(in srgb, var(--link-hover) 35%, var(--border-soft) 65%);
 }
 
 .review-stars {
-    color: gold;
-    font-size: 20px;
-    margin-bottom: 8px;
+    color: #f5a623;
+    font-size: 18px;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
 }
 
 .review-author {
-    font-weight: bold;
-    margin-bottom: 6px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    margin-bottom: 4px;
+    color: var(--text-main);
 }
 
 .review-text {
     margin-bottom: 8px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--subtext-color);
 }
 
 .review-date {
-    font-size: 12px;
-    opacity: 0.7;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+.no-reviews {
+    color: var(--subtext-color);
+    font-size: 0.9rem;
+    padding: 24px 0;
+    text-align: left;
 }
 
 .review-form-wrapper {
-    margin-top: 40px;
-    padding: 25px;
-    background: #111a3a;
+    margin-top: 28px;
+    padding: 22px 24px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-soft);
     border-radius: 12px;
+}
+
+.review-form-wrapper h4 {
+    margin: 0 0 14px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-align: left;
 }
 
 .review-form-wrapper textarea {
     width: 100%;
-    min-height: 120px;
+    min-height: 100px;
     padding: 12px;
     border-radius: 8px;
-    border: none;
-    margin-top: 15px;
+    border: 1px solid var(--border-soft);
+    background: var(--surface-input);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.9rem;
+    margin-top: 12px;
     resize: vertical;
+    transition: border-color 0.15s;
+}
+
+.review-form-wrapper textarea:focus {
+    outline: none;
+    border-color: var(--link-hover);
 }
 
 .review-submit-btn {
-    margin-top: 15px;
-    padding: 10px 20px;
-    background: gold;
+    margin-top: 12px;
+    padding: 8px 22px;
+    background: var(--link-hover);
+    color: #fff;
     border: none;
-    border-radius: 6px;
-    font-weight: bold;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 700;
     cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
 }
 
 .review-submit-btn:hover {
-    opacity: 0.85;
+    background: color-mix(in srgb, var(--link-hover) 85%, #000 15%);
+    transform: translateY(-1px);
 }
 
 .already-reviewed {
     margin-top: 20px;
-    padding: 20px;
-    background: #1b2550;
+    padding: 18px 20px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-soft);
     border-radius: 12px;
     font-weight: 500;
+    color: var(--subtext-color);
 }
-/* Edit Review Button */
+
 .edit-review-btn {
-    background-color: #FFD700;
-    color: #000;
-    padding: 8px 16px;
-    border-radius: 8px;
-    border: none;
+    background: transparent;
+    color: var(--link-hover);
+    padding: 4px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-soft);
     font-weight: 600;
-    font-size: 14px;
+    font-size: 0.78rem;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: color 0.15s, border-color 0.15s;
     margin-top: 10px;
 }
 
+.review-card-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.review-card-actions form {
+    margin: 0;
+}
+
+.review-card-actions .edit-review-btn {
+    margin-top: 0;
+}
+
 .edit-review-btn:hover {
-    background-color: #ffcc00;
-    transform: translateY(-2px);
-    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    border-color: var(--link-hover);
+    color: var(--text-main);
+}
+
+.login-to-review {
+    margin-top: 20px;
+    text-align: left;
+}
+
+.login-to-review a {
+    display: inline-flex;
+    padding: 8px 18px;
+    border: 1px solid var(--border-soft);
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--subtext-color);
+    transition: color 0.15s, border-color 0.15s;
+}
+
+.login-to-review a:hover {
+    color: var(--text-main);
+    border-color: var(--link-hover);
 }
 

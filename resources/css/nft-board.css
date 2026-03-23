@@ -167,6 +167,23 @@ html.light-mode .nft-board__subtitle {
     z-index: 1;
     display: flex;
     align-items: stretch;
+    overflow: hidden;
+    border-radius: 12px;
+    isolation: isolate;
+}
+
+.nft-board__card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: var(--card-bg-image);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    filter: blur(18px) saturate(0.95);
+    transform: scale(1.12);
+    opacity: 0.9;
+    z-index: 0;
 }
 
 .nft-board__card:hover {
@@ -183,12 +200,14 @@ html.light-mode .nft-board__subtitle {
 .nft-board__card-image {
     width: var(--card-width);
     height: var(--card-height);
-    object-fit: cover;
+    object-fit: contain;
     display: block;
     border-radius: 12px;
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
     transition: box-shadow 0.3s ease;
     flex-shrink: 0;
+    position: relative;
+    z-index: 1;
 }
 
 .nft-board__card[data-hovered="1"][data-hover-side="right"] .nft-board__card-image {
@@ -247,6 +266,10 @@ html.light-mode .nft-board__flyout {
 .nft-board__flyout-image-link {
     display: block;
     flex: 0 0 auto;
+    width: 100%;
+    height: 100%;
+    position: relative;
+    z-index: 1;
 }
 
 .nft-board__flyout-image-link:focus-visible {
@@ -255,9 +278,13 @@ html.light-mode .nft-board__flyout {
 }
 
 .nft-board__flyout-image {
-    object-fit: cover;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
     display: block;
     flex: 0 0 auto;
+    position: relative;
+    z-index: 1;
 }
 
 /* Flyout info */
@@ -338,6 +365,22 @@ html.light-mode .nft-board__flyout-heart[data-liked="1"] {
     position: relative;
     flex: 0 0 auto;
     display: flex;
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.nft-board__flyout-image-wrap::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: var(--card-bg-image);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    filter: blur(18px) saturate(0.95);
+    transform: scale(1.12);
+    opacity: 0.9;
+    z-index: 0;
 }
 
 .nft-board__info-titles {
