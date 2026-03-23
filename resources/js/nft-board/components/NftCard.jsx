@@ -4,7 +4,10 @@ const NftCard = memo(function NftCard({ nft, onHoverStart, onHoverEnd }) {
     const cardRef = useRef(null);
     const href = nft?.nft_url || nft?.collection_url || '#';
     const isLink = Boolean(nft?.nft_url || nft?.collection_url);
-    const displayImage = (nft?.thumbnail_url || nft?.image_url || '').replace(/^\//, '');
+    const displayImage = nft?.thumbnail_url || nft?.image_url || '';
+    const imageSrc = displayImage.startsWith('http')
+        ? displayImage
+        : `/${displayImage.replace(/^\//, '')}`;
 
     const handleEnter = () => onHoverStart?.(nft, cardRef.current);
     const handleLeave = () => onHoverEnd?.(cardRef.current);
@@ -14,6 +17,7 @@ const NftCard = memo(function NftCard({ nft, onHoverStart, onHoverEnd }) {
             ref={cardRef}
             className="nft-board__card"
             href={href}
+            style={{ '--card-bg-image': `url(${imageSrc})` }}
             aria-label={isLink ? `View ${nft.name}` : nft.name}
             onMouseEnter={handleEnter}
             onMouseLeave={handleLeave}
@@ -24,7 +28,7 @@ const NftCard = memo(function NftCard({ nft, onHoverStart, onHoverEnd }) {
         >
             <img
                 className="nft-board__card-image"
-                src={`/img/${displayImage}?w=330&h=460&fit=crop&fm=webp`}
+                src={imageSrc}
                 alt={nft.name}
                 loading="lazy"
                 draggable={false}
