@@ -11,11 +11,25 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             if (! Schema::hasColumn('users', 'nfts_visibility')) {
-                $table->string('nfts_visibility', 20)->default('private')->after('nfts_public');
+                $column = $table->string('nfts_visibility', 20)->default('private');
+
+                if (Schema::hasColumn('users', 'nfts_public')) {
+                    $column->after('nfts_public');
+                } elseif (Schema::hasColumn('users', 'search_public')) {
+                    $column->after('search_public');
+                }
             }
 
             if (! Schema::hasColumn('users', 'profile_comments_visibility')) {
-                $table->string('profile_comments_visibility', 20)->default('public')->after('profile_comments_public');
+                $column = $table->string('profile_comments_visibility', 20)->default('public');
+
+                if (Schema::hasColumn('users', 'profile_comments_public')) {
+                    $column->after('profile_comments_public');
+                } elseif (Schema::hasColumn('users', 'nfts_visibility')) {
+                    $column->after('nfts_visibility');
+                } elseif (Schema::hasColumn('users', 'search_public')) {
+                    $column->after('search_public');
+                }
             }
         });
 
