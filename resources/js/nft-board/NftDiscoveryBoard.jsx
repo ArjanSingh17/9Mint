@@ -24,6 +24,7 @@ const LOW_SPEED_DRAG = 0.9;
 const HIGH_SPEED_DRAG = 0.995;
 const DRAG_CURVE = 1.4;
 const ACCEL_FACTOR = 0.05;
+const QUOTE_BATCH_SIZE = 200;
 
 // Memoized column wrapper — only re-renders when its items actually change
 const MemoColumn = memo(function MemoColumn({ col, onHoverStart, onHoverEnd }) {
@@ -138,11 +139,19 @@ export default function NftDiscoveryBoard({ nfts, currencies = [], csrfToken, is
         if (!nfts || nfts.length === 0) return;
         let cancelled = false;
 
+        const chunkItems = (items, size) => {
+            const chunks = [];
+            for (let i = 0; i < items.length; i += size) {
+                chunks.push(items.slice(i, i + size));
+            }
+            return chunks;
+        };
+
         const refreshQuotes = async () => {
             const preferredCurrency = localStorage.getItem('walletCurrency');
             const currencyList = currencies.length ? currencies : ['GBP'];
             const listings = nfts
-                .map((nft) => ({ id: nft.listing_id, currency: preferredCurrency || nft.currency || 'GBP' }))
+                .map((nft) => ({ id: nft.listing_id, currency: nft.currency || 'GBP' }))
                 .filter((entry) => entry.id);
             if (listings.length === 0) return;
 
@@ -150,15 +159,19 @@ export default function NftDiscoveryBoard({ nfts, currencies = [], csrfToken, is
                 const items = listings.flatMap((entry) =>
                     currencyList.map((currency) => ({ listing_id: entry.id, currency })),
                 );
-                const res = await fetch('/api/v1/quotes/bulk', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ items }),
-                });
-                if (cancelled) return;
-
                 const quoteMap = new Map();
-                if (res.ok) {
+                const batches = chunkItems(items, QUOTE_BATCH_SIZE);
+
+                for (const batch of batches) {
+                    const res = await fetch('/api/v1/quotes/bulk', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ items: batch }),
+                    });
+
+                    if (cancelled) return;
+                    if (!res.ok) continue;
+
                     const payload = await res.json();
                     (payload?.data || []).forEach((quote) => {
                         if (!quote?.listing_id) return;
@@ -170,14 +183,19 @@ export default function NftDiscoveryBoard({ nfts, currencies = [], csrfToken, is
                 setDisplayNfts((prev) => prev.map((nft) => {
                     const m = quoteMap.get(nft.listing_id);
                     if (!m) return nft;
-                    const preferred = preferredCurrency || nft.currency || 'GBP';
-                    const preferredAmount = m[preferred];
+                    const referenceCurrency = nft.referenceCurrency || nft.currency || 'GBP';
+                    const conversionOrder = currencyList
+                        .filter((cur) => cur !== referenceCurrency && m[cur] !== undefined)
+                        .sort((a, b) => {
+                            if (a === preferredCurrency) return -1;
+                            if (b === preferredCurrency) return 1;
+                            return 0;
+                        });
+
                     return {
                         ...nft,
-                        price: preferredAmount ?? nft.price,
-                        currency: preferredAmount !== undefined ? preferred : nft.currency,
                         pricesByCurrency: m,
-                        priceCurrencies: currencyList.filter((cur) => m[cur] !== undefined),
+                        priceCurrencies: conversionOrder,
                     };
                 }));
             } catch (_) { /* swallow */ }

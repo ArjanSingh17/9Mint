@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const methodInputs = Array.from(document.querySelectorAll('input[name="provider"]'));
     const detailSections = Array.from(document.querySelectorAll('.payment-details'));
     const summary = document.querySelector('[data-payment-summary]');
-    const walletNetworkSelect = document.querySelector('select[name="wallet_network"]');
+    const walletNetworkSelect = document.querySelector('input[name="wallet_network"]');
     const walletNetworkLabel = document.querySelector('[data-wallet-network]');
     const walletCurrencySelect = document.querySelector('[data-wallet-currency-select]');
     const walletBalanceLabel = document.querySelector('[data-wallet-balance]');

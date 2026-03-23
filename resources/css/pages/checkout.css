@@ -37,6 +37,31 @@ body {
     margin-bottom: 30px;
 }
 
+.checkout-errors {
+    margin: 0 auto 20px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(220, 38, 38, 0.35);
+    background: color-mix(in srgb, #dc2626 12%, var(--surface-panel) 88%);
+    color: var(--text-main);
+}
+
+.checkout-errors strong {
+    display: block;
+    margin-bottom: 8px;
+}
+
+.checkout-errors ul {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.checkout-help-text {
+    margin: 0 0 14px;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
 .checkoutSection {
     background-color: color-mix(in srgb, var(--surface-panel) 80%, transparent);
     padding: 20px;
@@ -143,6 +168,18 @@ body {
     font-size: 14px;
     background-color: var(--surface-input);
     color: var(--text-main);
+}
+
+.checkoutSection input:focus,
+.checkoutSection select:focus {
+    outline: none;
+    border-color: var(--link-hover);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--link-hover) 18%, transparent);
+}
+
+.checkoutSection input:user-invalid,
+.checkoutSection select:user-invalid {
+    border-color: #dc2626;
 }
 
 .checkoutContainer button {

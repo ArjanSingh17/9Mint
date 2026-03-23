@@ -1,6 +1,6 @@
-## 9Mint — Web Flows (Blade UI)
+## 9Mint — Web Flows (Blade UI & React Components)
 
-This doc describes the **Blade-based web experience** wired up in `routes/web.php` and how it connects to the database and API layer.
+This doc describes the **Blade-based web experience** wired up in `routes/web.php` and how it connects to the database, API layer, and embedded React components.
 
 ---
 
@@ -16,7 +16,7 @@ This doc describes the **Blade-based web experience** wired up in `routes/web.ph
     - `GET /checkout` → `resources/views/checkout.blade.php`  
   - Marketing / info pages:  
     - `GET /pricing` → `pricing.blade.php`  
-    - `GET /contactUs` → `contact-us.blade.php`  
+    - `GET /contactUs` → `contact-us.blade.php` (Livewire)
     - `GET /contactUs/terms` → `terms-and-conditions.blade.php`  
     - `GET /contactUs/faqs` → `faqs.blade.php`
 
@@ -30,6 +30,10 @@ This doc describes the **Blade-based web experience** wired up in `routes/web.ph
       - `GET /products/{slug}` → `CollectionPageController@show` (named `collections.show`)  
       - `{slug}` is a collection slug backed by the `collections` and `nfts` tables.
 
+- **User Profiles & Inventory**
+  - Public profile: `GET /profile/{username}` → Shows user details, owned NFTs, and seller feedback.
+  - Public inventory: `GET /inventory/{username}` → Shows a user's public NFT inventory.
+
 ---
 
 ## Auth & profile
@@ -39,12 +43,21 @@ This doc describes the **Blade-based web experience** wired up in `routes/web.ph
   - `GET /register` → same view (`AuthController@showRegister`)  
   - `POST /login` → `AuthController@loginWeb` (uses **username + password**)  
   - `POST /register` → `AuthController@registerWeb` (collects **username, email, password**)
+  - Password Reset flows (`/forgot-password`, `/reset-password`).
 
 - **Authenticated routes** (wrapped in `Route::middleware('auth')`)  
   - Logout: `POST /logout` → `AuthController@logout`  
-  - Profile page: `GET /profile` → `AuthController@profile`  
+  - Profile settings: `GET /profile/settings` → `AuthController@profile`  
   - Profile update: `PATCH /profile` → `AuthController@updateProfile`  
   - Password update: `PATCH /profile/password` → `AuthController@updatePassword`
+  - My Inventory: `GET /inventory` → `InventoryController@index`
+  - My Listings: `GET /listings` → `InventoryController@listings`
+
+- **Social & Community Features**
+  - Friendships: Send, accept, decline, or unfriend users (`/friends/{user}/*`).
+  - Chat & Tickets: Real-time messaging and support tickets via Livewire (`/chat/*`).
+  - Reviews: Submit or delete NFT reviews (`/nfts/{nft}/review`).
+  - Seller Feedback: Rate and leave feedback for other sellers (`/profile/{username}/feedback`).
 
 - **User model fields**  
   - `name` (used as **username**), `email`, `password`, `role`, and **`wallet_address`** (nullable) are mass assignable.  
@@ -52,7 +65,7 @@ This doc describes the **Blade-based web experience** wired up in `routes/web.ph
 
 ---
 
-## Cart & orders (listings → DB)
+## Cart, Orders & Checkout
 
 All of the following routes live inside the `auth` middleware group so only logged-in users can place orders.
 
@@ -66,29 +79,40 @@ All of the following routes live inside the `auth` middleware group so only logg
   - `DELETE /cart/{id}`  
   - Removes the cart row and flashes a status message.
 
-- **View orders**  
+- **View orders & sales**  
   - `GET /orders` → Blade view `orders.index`.  
-  - Loads current user's `orders` with their `items.listing.token.nft` relation, ordered by `placed_at` then `created_at`.
+  - Loads current user's `orders` (purchases) and `sales` (items sold to others).
+  - Refund requests: `GET /orders/{order}/refund-form` and `POST /orders/{order}/refund-request`.
 
 - **Checkout**  
   - `GET /checkout` creates a pending order with a **locked quote** and expiry timestamp.  
   - The order stores pay/ref totals and FX metadata.  
   - If the checkout expires, the user must return to the cart.
+  - Supports advanced simulated payment rails (Bank, Crypto, Platform Wallet).
 
 - **Place order**  
   - `POST /orders`  
-  - Uses the existing pending order and completes payment (mock providers).  
-  - Listing is marked sold and token ownership is transferred to the buyer.  
-  - Clears the checkout session key and redirects back to `/cart` with a success message that includes the order ID.
+  - Uses the existing pending order and completes payment via the simulated payment orchestrator.  
+  - Listing is marked sold and token ownership is transferred to the buyer on the simulated blockchain ledger (`ChainTransaction`, `ChainCurrentOwnership`).  
+  - Clears the checkout session key and redirects back to `/orders` with a success message.
 
 ---
 
-## Relationship to the API
+## Admin Panel
 
-- The **API** under `/api/v1/**` exposes collections, NFTs, a **DB-backed cart**, favourites, checkout/order endpoints, and admin NFT creation for SPA or external clients.
-- The **Blade web flows** described here use the same underlying models (`Collection`, `Nft`, `Order`, `OrderItem`, `User`) but operate via standard web routes and a **session-based cart** (the `CartItem` model is used only by the API cart).
-- During development you can:
-  - Use the Blade UI only, or  
-  - Mix Blade for pages and `/api/v1` for richer SPA-like interactions (e.g. crypto checkout and API cart).
+Protected by `auth` and `admin` middleware:
+- **Dashboard:** `GET /admin/dashboard`
+- **Approvals:** Review and approve/reject newly created collections and NFTs.
+- **Inventory & Orders:** View global inventory, orders, and manage refund requests (`/admin/refunds`).
+- **User Management:** Ban/unban users, edit user details, and delete accounts.
+- **Tickets:** Livewire-based support ticket management (`/admin/tickets`).
+
+---
+
+## Relationship to the API & React
+
+- The **API** under `/api/v1/**` exposes collections, NFTs, market history, a **DB-backed cart**, favourites, checkout/order endpoints, and search suggestions for SPA or external clients.
+- The **Blade web flows** described here use the same underlying models (`Collection`, `Nft`, `Order`, `OrderItem`, `User`) but operate via standard web routes.
+- **React Integration:** The frontend uses React 19 (via Vite) for highly interactive components like the **NFT Discovery Board** and **Marketplace Widgets**. These components are embedded directly into Blade views and communicate with the `/api/v1` endpoints.
 
 

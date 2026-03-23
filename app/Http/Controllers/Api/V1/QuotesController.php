@@ -76,8 +76,12 @@ class QuotesController extends Controller
                 continue;
             }
 
-            $payCurrency = strtoupper($item['currency'] ?? $defaultCurrency);
-            $quote = $pricing->quote($listing, $payCurrency);
+            try {
+                $payCurrency = strtoupper($item['currency'] ?? $defaultCurrency);
+                $quote = $pricing->quote($listing, $payCurrency);
+            } catch (\Throwable $e) {
+                continue;
+            }
 
             $results[] = [
                 'listing_id' => $listing->id,

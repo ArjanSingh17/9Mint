@@ -53,4 +53,29 @@ class NftReviewController extends Controller
 
         return back()->with('success', 'Review updated successfully!');
     }
+
+    public function destroy(Request $request, Nft $nft, NftReview $review)
+    {
+        $viewer = $request->user();
+
+        if ((int) $review->nft_id !== (int) $nft->id) {
+            abort(404);
+        }
+
+        $canDelete = $viewer
+            && (
+                (int) $viewer->id === (int) $review->user_id
+                || $viewer->canAccessAdminFeatures()
+            );
+
+        if (! $canDelete) {
+            abort(403);
+        }
+
+        $review->delete();
+
+        return back()->with('success', $viewer->canAccessAdminFeatures() && (int) $viewer->id !== (int) $review->user_id
+            ? 'Review deleted by admin.'
+            : 'Review deleted successfully.');
+    }
 }

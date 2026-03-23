@@ -4,6 +4,7 @@ use App\Http\Controllers\AboutUsController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\FavouriteController;
+use App\Http\Controllers\Api\V1\ReviewController as WebsiteReviewController;
 use App\Http\Controllers\CollectionPageController;
 use App\Http\Controllers\ImageController;
 use App\Http\Controllers\SearchController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\Web\CartController as WebCartController;
 use App\Http\Controllers\Web\CheckoutController as WebCheckoutController;
 use App\Http\Controllers\Web\CollectionController as WebCollection;
 use App\Http\Controllers\Web\CreatorCollectionController;
+use App\Http\Controllers\Web\AdminViewModeController;
 use App\Http\Controllers\Web\FavouritePageController;
 use App\Http\Controllers\NftReviewController;
 use App\Http\Controllers\Auth\GoogleController;
@@ -32,12 +34,15 @@ use App\Http\Controllers\Web\InventoryController;
 use App\Http\Controllers\Web\NftController as WebNft;
 use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\OrderActionController;
+use App\Http\Controllers\Web\ProfileFeedbackController;
 use App\Models\Conversation;
 use App\Models\Friendship;
 use App\Models\Order;
+use App\Models\SellerProfileFeedback;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 
 
 // ------------------------------
@@ -129,6 +134,7 @@ Route::get('/products/{slug}', [CollectionPageController::class, 'show'])
 // ------------------------------
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::post('/admin/view-mode', [AdminViewModeController::class, 'update'])->name('admin.view-mode.update');
     Route::get('/profile/settings', [AuthController::class, 'profile'])->name('profile.settings');
     Route::get('/my-favourites', [FavouritePageController::class, 'index'])->name('favourites.index');
     Route::post('/nfts/{nft}/toggle-like', [FavouriteController::class, 'toggle'])->middleware('not_banned')->name('nfts.toggle');
@@ -138,9 +144,9 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile/password', [AuthController::class, 'updatePassword'])->name('password.update');
     Route::patch('/profile/email-preferences', [AuthController::class, 'updateEmailPreferences'])->name('profile.email-preferences.update');
     Route::get('/chat/enter/{receiverId}', [ConversationController::class, 'enterConversation'])->middleware('auth')->name('chat.enter');
+    Route::delete('/website-reviews/{reviewId}', [WebsiteReviewController::class, 'destroy'])->name('website.reviews.destroy');
     Route::get('/setup-username', fn() => view('auth.setup-username'))->name('username.setup');
     Route::post('/setup-username', [GoogleController::class, 'updateUsername'])->name('username.update');
-    
     Route::get('/orders', function (Request $r) {
         $user = $r->user();
 
@@ -202,6 +208,33 @@ Route::get('/profile/{username}', function (string $username) {
     $isOwner = auth()->check() && auth()->id() === $profileUser->id;
     $friendshipState = 'none';
     $existingConversationId = null;
+    $viewer = auth()->user();
+    $profileCommentsVisibility = $profileUser->profileCommentsVisibility();
+    $sellerRatingAverage = null;
+    $sellerRatingCount = 0;
+    $visibleSellerFeedback = collect();
+    $canSubmitSellerFeedback = auth()->check();
+    $canSubmitProfileComment = $profileUser->canViewerPostProfileComment($viewer);
+    $canViewerSeeOwnedNfts = $profileUser->canViewerSeeOwnedNfts($viewer);
+
+    if (Schema::hasTable('seller_profile_feedback')) {
+        $sellerRatingAverage = SellerProfileFeedback::query()
+            ->where('seller_user_id', $profileUser->id)
+            ->whereNotNull('rating')
+            ->avg('rating');
+
+        $sellerRatingCount = SellerProfileFeedback::query()
+            ->where('seller_user_id', $profileUser->id)
+            ->whereNotNull('rating')
+            ->count();
+
+        $visibleSellerFeedback = SellerProfileFeedback::query()
+            ->with('author')
+            ->where('seller_user_id', $profileUser->id)
+            ->visibleComments()
+            ->latest()
+            ->get();
+    }
 
     if (auth()->check() && ! $isOwner) {
         $viewerId = (int) auth()->id();
@@ -233,8 +266,23 @@ Route::get('/profile/{username}', function (string $username) {
         'isOwner' => $isOwner,
         'friendshipState' => $friendshipState,
         'existingConversationId' => $existingConversationId,
+        'profileCommentsVisibility' => $profileCommentsVisibility,
+        'sellerRatingAverage' => $sellerRatingAverage,
+        'sellerRatingCount' => $sellerRatingCount,
+        'visibleSellerFeedback' => $visibleSellerFeedback,
+        'canSubmitSellerFeedback' => $canSubmitSellerFeedback,
+        'canSubmitProfileComment' => $canSubmitProfileComment,
+        'canViewerSeeOwnedNfts' => $canViewerSeeOwnedNfts,
     ]);
 })->name('profile.show');
+
+Route::post('/profile/{username}/feedback', [ProfileFeedbackController::class, 'store'])
+    ->middleware(['auth', 'not_banned'])
+    ->name('profile.feedback.store');
+
+Route::delete('/profile/{username}/feedback/{feedback}', [ProfileFeedbackController::class, 'destroy'])
+    ->middleware(['auth', 'not_banned'])
+    ->name('profile.feedback.destroy');
 
 Route::post('send-email', [ContactController::class, 'sendEmail'])->name('send.email');
 Route::livewire('/chat/ticket/{query}', 'pages::chat.ticket.index')
@@ -297,5 +345,8 @@ Route::post('/nfts/{nft}/review', [NftReviewController::class, 'store'])
     Route::put('/nfts/{nft}/review', [NftReviewController::class, 'update'])
     ->middleware('auth')
     ->name('nfts.review.update');
+Route::delete('/nfts/{nft}/review/{review}', [NftReviewController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('nfts.review.destroy');
 
 

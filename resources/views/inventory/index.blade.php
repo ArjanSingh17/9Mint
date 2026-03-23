@@ -100,12 +100,8 @@
             transform: translateY(-4px);
         }
 
-        .inventory-profile-card__link img {
+        .inventory-profile-card__link .nft-collection-thumb {
             width: 100%;
-            aspect-ratio: 1 / 1.4;
-            object-fit: contain;
-            background: color-mix(in srgb, var(--surface-input) 70%, #000 30%);
-            display: block;
         }
 
         .inventory-profile-card__name {
@@ -244,6 +240,7 @@
                     @php
                         $nft = $token->nft;
                         $listing = $token->listing;
+                        $thumbUrl = asset(ltrim($nft->thumbnail_url ?? $nft->image_url, '/'));
                         $isEligible = in_array($token->id, $eligibleTokenIds ?? [], true);
                         $lifecycle = ($tokenLifecycleMap ?? [])[$token->id] ?? ['locked' => false, 'status' => null, 'release_at' => null];
                         $isLocked = (bool) ($lifecycle['locked'] ?? false);
@@ -254,7 +251,9 @@
                     @endphp
                     <article class="inventory-profile-card">
                         <a href="{{ $cardHref }}" class="inventory-profile-card__link">
-                            <img src="{{ asset(ltrim($nft->thumbnail_url ?? $nft->image_url, '/')) }}" alt="{{ $nft->name }}">
+                            <div class="nft-collection-thumb" style="--thumb-bg-image: url('{{ $thumbUrl }}');">
+                                <img src="{{ $thumbUrl }}" alt="{{ $nft->name }}">
+                            </div>
                             <span class="inventory-profile-card__name">{{ $nft->name }}</span>
                             <span class="inventory-profile-card__token">Edition #{{ $token->serial_number }}</span>
                         </a>

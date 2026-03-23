@@ -13,6 +13,7 @@ use App\Services\WalletAddressService;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use App\Models\User as UserModel;
 
 class AuthController extends Controller
 {
@@ -198,8 +199,33 @@ class AuthController extends Controller
         if (Schema::hasColumn('users', 'search_public')) {
             $rules['search_public'] = ['sometimes', 'required', 'boolean'];
         }
+        if (Schema::hasColumn('users', 'profile_comments_public')) {
+            $rules['profile_comments_public'] = ['sometimes', 'required', 'boolean'];
+        }
+        if (Schema::hasColumn('users', 'nfts_visibility')) {
+            $rules['nfts_visibility'] = ['sometimes', 'required', Rule::in([
+                UserModel::NFTS_VISIBILITY_PUBLIC,
+                UserModel::NFTS_VISIBILITY_FRIENDS,
+                UserModel::NFTS_VISIBILITY_PRIVATE,
+            ])];
+        }
+        if (Schema::hasColumn('users', 'profile_comments_visibility')) {
+            $rules['profile_comments_visibility'] = ['sometimes', 'required', Rule::in([
+                UserModel::PROFILE_COMMENTS_VISIBILITY_PUBLIC,
+                UserModel::PROFILE_COMMENTS_VISIBILITY_FRIENDS,
+                UserModel::PROFILE_COMMENTS_VISIBILITY_DISABLED,
+            ])];
+        }
 
         $data = $r->validate($rules);
+
+        if (array_key_exists('nfts_visibility', $data)) {
+            $data['nfts_public'] = $data['nfts_visibility'] === UserModel::NFTS_VISIBILITY_PUBLIC;
+        }
+
+        if (array_key_exists('profile_comments_visibility', $data)) {
+            $data['profile_comments_public'] = $data['profile_comments_visibility'] !== UserModel::PROFILE_COMMENTS_VISIBILITY_DISABLED;
+        }
 
         $shouldRemoveProfileImage = (bool) ($data['remove_profile_image'] ?? false);
         unset($data['remove_profile_image']);

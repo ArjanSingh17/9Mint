@@ -342,3 +342,52 @@
   background: color-mix(in srgb, var(--link-hover) 85%, #000 15%);
   color: #fff;
 }
+
+.search-pagination {
+  margin-inline: auto;
+  max-width: 980px;
+}
+
+.search-pagination nav[role="navigation"] {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.search-pagination nav[role="navigation"] > div {
+  width: 100%;
+}
+
+.search-pagination nav[role="navigation"] p {
+  color: var(--subtext-color);
+}
+
+.search-pagination nav[role="navigation"] a,
+.search-pagination nav[role="navigation"] span[aria-current="page"] > span,
+.search-pagination nav[role="navigation"] span[aria-disabled="true"] > span {
+  background: color-mix(in srgb, var(--surface-panel) 88%, #0b1020 12%);
+  border: 1px solid var(--border-soft);
+  color: var(--text-main);
+  box-shadow: none;
+}
+
+.search-pagination nav[role="navigation"] a:hover {
+  background: color-mix(in srgb, var(--surface-muted) 84%, #0b1020 16%);
+  color: var(--link-hover);
+  border-color: color-mix(in srgb, var(--link-hover) 45%, var(--border-soft) 55%);
+}
+
+.search-pagination nav[role="navigation"] span[aria-current="page"] > span {
+  background: color-mix(in srgb, var(--link-hover) 22%, var(--surface-panel) 78%);
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--link-hover) 55%, var(--border-soft) 45%);
+}
+
+.search-pagination nav[role="navigation"] span[aria-disabled="true"] > span {
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+.search-pagination nav[role="navigation"] svg {
+  color: inherit;
+}

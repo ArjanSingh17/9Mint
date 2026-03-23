@@ -241,19 +241,31 @@
         </div>
 
         <div>
-            <label class="inline-flex items-center gap-2">
-                <input type="hidden" name="nfts_public" value="0">
-                <input
-                    id="nfts_public"
-                    name="nfts_public"
-                    type="checkbox"
-                    value="1"
-                    @checked((bool) old('nfts_public', Auth::user()->nfts_public ?? false))
-                >
-                <span class="font-medium text-gray-700">Keep my owned NFTs public</span>
-            </label>
-            <p class="text-xs text-gray-500 mt-1">If turned off, only you can view your owned NFT list on your profile page.</p>
-            @error('nfts_public') <p class="text-red-500 text-sm">{{ $message }}</p> @enderror
+            @php
+                $nftsVisibility = old('nfts_visibility', method_exists(Auth::user(), 'nftsVisibility') ? Auth::user()->nftsVisibility() : ((Auth::user()->nfts_public ?? false) ? 'public' : 'private'));
+            @endphp
+            <label for="nfts_visibility" class="block font-medium text-gray-700">NFT inventory visibility</label>
+            <select id="nfts_visibility" name="nfts_visibility" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm">
+                <option value="public" @selected($nftsVisibility === 'public')>Public</option>
+                <option value="friends" @selected($nftsVisibility === 'friends')>Friends only</option>
+                <option value="private" @selected($nftsVisibility === 'private')>Private</option>
+            </select>
+            <p class="text-xs text-gray-500 mt-1">Public is visible to everyone, friends only is limited to accepted friends, and private is visible only to you.</p>
+            @error('nfts_visibility') <p class="text-red-500 text-sm">{{ $message }}</p> @enderror
+        </div>
+
+        <div>
+            @php
+                $profileCommentsVisibility = old('profile_comments_visibility', method_exists(Auth::user(), 'profileCommentsVisibility') ? Auth::user()->profileCommentsVisibility() : ((Auth::user()->profile_comments_public ?? true) ? 'public' : 'disabled'));
+            @endphp
+            <label for="profile_comments_visibility" class="block font-medium text-gray-700">Profile comments visibility</label>
+            <select id="profile_comments_visibility" name="profile_comments_visibility" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm">
+                <option value="public" @selected($profileCommentsVisibility === 'public')>Public</option>
+                <option value="friends" @selected($profileCommentsVisibility === 'friends')>Friends only</option>
+                <option value="disabled" @selected($profileCommentsVisibility === 'disabled')>Disabled</option>
+            </select>
+            <p class="text-xs text-gray-500 mt-1">Public allows anyone to comment, friends only limits comments to friends, and disabled stops new comments while still allowing seller ratings.</p>
+            @error('profile_comments_visibility') <p class="text-red-500 text-sm">{{ $message }}</p> @enderror
         </div>
 
         <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-4 rounded-md">

@@ -72,6 +72,10 @@ GET /api/v1/nfts?search=\&collection\_id=\&page=
 
 GET /api/v1/nfts/{slug}
 
+GET /api/v1/nfts/{slug}/market       (market data & listings)
+
+GET /api/v1/nfts/{slug}/history      (price/sales history)
+
 ```
 
 
@@ -117,14 +121,21 @@ POST   /api/v1/nfts/{nft}/favourite
 GET    /api/v1/cart
 POST   /api/v1/cart                  (upsert: nft_id, optional quantity)
 GET    /api/v1/cart/{id}
-PUT    /api/v1/cart/{id}             (update quantity)
-DELETE /api/v1/cart/{nft}            (remove all lines for a given NFT)
+DELETE /api/v1/cart/{id}             (remove a specific cart item)
 
 GET    /api/v1/checkout              (list orders for current user)
 GET    /api/v1/checkout/{id}         (get a single order)
-POST   /api/v1/checkout              (create a crypto order from DB cart, optional checkout_token)
-PUT    /api/v1/checkout/{id}         (update order items / quantities)
-DELETE /api/v1/checkout/{id}         (delete order and restore stock)
+POST   /api/v1/checkout              (create an order from DB cart)
+DELETE /api/v1/checkout/{id}         (delete order)
+POST   /api/v1/checkout/{id}/pay     (process payment for an order)
+POST   /api/v1/checkout/items/{item}/refund-request (request refund)
+POST   /api/v1/checkout/items/{item}/investigation-request (request investigation)
+
+GET    /api/v1/notifications         (list notifications)
+POST   /api/v1/notifications/mark-all-read
+
+POST   /api/v1/listings              (create a new resale listing)
+DELETE /api/v1/listings/{id}         (remove a listing)
 
 POST   /api/v1/admin/nfts            (multipart: image + fields, admin role required)
 ```

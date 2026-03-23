@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\CartItem;
 use App\Models\Listing;
+use App\Services\CheckoutService;
 use App\Services\Pricing\CurrencyCatalogInterface;
 use App\Services\Pricing\PricingService;
 use Illuminate\Http\Request;
@@ -15,6 +16,13 @@ class CartController extends Controller
     {
         $user = $request->user();
         $creatorFeeDraft = $request->session()->get('creator_fee_draft');
+        $removedCount = app(CheckoutService::class)->removeUnavailableCartItems($user);
+
+        if ($removedCount > 0) {
+            return redirect()->route('cart.index')
+                ->with('error', 'One or more items in your basket were no longer available and have been removed.');
+        }
+
         $items = CartItem::with('listing.token.nft')
             ->where('user_id', $user->id)
             ->get();

@@ -5,20 +5,21 @@ namespace Tests\Feature;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\Wallet;
-use App\Services\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Tests\Traits\PaymentTestHelper;
 
 class FirstSaleWalletAddressTest extends TestCase
 {
+    use PaymentTestHelper;
     use RefreshDatabase;
 
     public function test_first_sale_assigns_wallet_address_when_missing(): void
     {
         [$buyer, $seller, $order] = $this->seedSaleData(null);
 
-        app(PaymentService::class)->simulatePayment($order, $buyer, 'mock_bank', 'success');
+        $this->simulatePayment($order, $buyer, 'mock_bank', 'success');
 
         $seller->refresh();
 
@@ -35,7 +36,7 @@ class FirstSaleWalletAddressTest extends TestCase
         $existingAddress = '0x1234567890abcdef1234567890abcdef12345678';
         [$buyer, $seller, $order] = $this->seedSaleData($existingAddress);
 
-        app(PaymentService::class)->simulatePayment($order, $buyer, 'mock_bank', 'success');
+        $this->simulatePayment($order, $buyer, 'mock_bank', 'success');
 
         $seller->refresh();
 

@@ -22,7 +22,7 @@
     <tr><td><b>Maliyka Liaqat</b></td><td>Frontend Lead</td><td><code>240119641</code></td></tr>
     <tr><td><b>Hamza Heybe</b></td><td>Frontend</td><td><code>240158042</code></td></tr>
     <tr><td><b>Naomi Olowu</b></td><td>Frontend</td><td><code>240229043</code></td></tr>
-    <tr><td><b>Vlas Yermachenko</b></td><td>Full‑stack &amp; NFT Artist</td><td><code>240180928</code></td></tr>
+    <tr><td><b>Vlas Yermachenko</b></td><td>Backend &amp; NFT Artist</td><td><code>240180928</code></td></tr>
   </tbody>
 </table>
 
@@ -32,13 +32,14 @@
 
 9Mint is a simulated e-commerce platform designed to sell and manage Non-Fungible Tokens (NFTs). The business domain falls within specialised digital asset retail, a growing area of the broader e-commerce sector.
 
-**Scope**
-- developing a secure, fully functional online store with two user roles (Customer and Admin)
-- robust NFT inventory management (collections + NFTs with editions and stock tracking)
-- user account management (registration, login, profile updates, wallet address)
-- order lifecycle: cart → checkout → orders history (GBP, dummy payment flow)
-- a user-friendly interface for browsing, searching, and purchasing digital art (Blade web UI + JSON API)
-- the platform will also be securely hosted and maintain a reliable database for all critical information
+**Scope & Key Features**
+- **E-commerce Core:** A secure, fully functional online store with Customer and Admin roles.
+- **NFT Inventory:** Robust management of Collections and NFTs, including edition and stock tracking.
+- **Simulated Blockchain Ledger:** Native tracking of "on-chain" provenance, token ownership, and transactions.
+- **Advanced Checkout & Payments:** Order lifecycle (cart → checkout → history) with simulated payment rails (Bank, Crypto, Platform Wallet).
+- **Social & Community:** User friendships, direct messaging, NFT reviews, and seller profile feedback.
+- **Modern UI:** A user-friendly interface combining Laravel Blade templates with interactive React 19 components (NFT Discovery Board, Marketplace Widgets) and Tailwind CSS.
+- **Account Management:** Registration, login, profile customization, and wallet address management.
 
 ---
 

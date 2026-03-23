@@ -7,6 +7,7 @@ use App\Http\Resources\ListingResource;
 use App\Models\Listing;
 use App\Models\NftToken;
 use App\Models\OrderItem;
+use App\Services\OwnershipService;
 use Illuminate\Http\Request;
 
 class ListingsController extends Controller
@@ -41,26 +42,15 @@ class ListingsController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
+        $ownership = app(OwnershipService::class);
         $data = $request->validate([
             'token_id' => ['required', 'integer', 'exists:nft_tokens,id'],
             'ref_amount' => ['required', 'numeric', 'min:0'],
             'ref_currency' => ['required', 'string', 'max:10'],
         ]);
 
-        $token = NftToken::where('id', $data['token_id'])
-            ->where('owner_user_id', $user->id)
-            ->firstOrFail();
-
-        $isPaid = OrderItem::where('token_id', $token->id)
-            ->whereHas('order', function ($q) use ($user) {
-                $q->where('status', 'paid')
-                    ->where('user_id', $user->id);
-            })
-            ->exists();
-
-        if (! $isPaid) {
-            abort(422, 'Only paid NFTs can be listed for resale');
-        }
+        $token = NftToken::findOrFail($data['token_id']);
+        abort_unless($ownership->userOwnsToken($user->id, $token->id), 404);
 
         $latestOrderItem = OrderItem::query()
             ->with('order')
@@ -112,6 +102,7 @@ class ListingsController extends Controller
     public function destroy(Request $request, string $id)
     {
         $user = $request->user();
+        $ownership = app(OwnershipService::class);
         $listing = Listing::where('id', $id)
             ->where('seller_user_id', $user->id)
             ->whereIn('status', ['active', 'reserved'])
@@ -123,7 +114,7 @@ class ListingsController extends Controller
             'reserved_by_user_id' => null,
         ]);
 
-        if ($listing->token && $listing->token->owner_user_id === $user->id) {
+        if ($listing->token && $ownership->userOwnsToken($user->id, $listing->token->id)) {
             $listing->token->update(['status' => 'owned']);
         }
 
