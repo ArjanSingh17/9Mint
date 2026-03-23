@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class PaymentIntent extends Model
 {
@@ -31,5 +33,23 @@ class PaymentIntent extends Model
         });
     }
 
-    public function order() { return $this->belongsTo(Order::class); }
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function bankRequest(): HasOne
+    {
+        return $this->hasOne(BankPaymentRequest::class);
+    }
+
+    public function cryptoRequest(): HasOne
+    {
+        return $this->hasOne(CryptoPaymentRequest::class);
+    }
+
+    public function platformWalletPayment(): HasOne
+    {
+        return $this->hasOne(PlatformWalletPayment::class);
+    }
 }

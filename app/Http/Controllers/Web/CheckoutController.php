@@ -2,18 +2,18 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Exceptions\UnavailableCartItemsException;
 use App\Http\Controllers\Controller;
 use App\Models\CartItem;
 use App\Models\Collection;
 use App\Models\Nft;
 use App\Models\Order;
-use App\Models\PaymentIntent;
 use App\Models\Wallet;
 use App\Services\CheckoutService;
-use App\Services\PaymentService;
+use App\Services\PaymentOrchestratorService;
 use App\Services\ThumbnailService;
-use App\Services\WalletService;
 use App\Services\Pricing\CurrencyCatalogInterface;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +26,7 @@ class CheckoutController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        $checkoutService = app(CheckoutService::class);
         $creatorFeeCollection = null;
         $creatorFeeCheckout = null;
         $creatorFeeDraft = $request->session()->get('creator_fee_draft');
@@ -67,6 +68,14 @@ class CheckoutController extends Controller
 
         $order = null;
         if (! $creatorFeeCheckout) {
+            $removedCount = $checkoutService->removeUnavailableCartItems($user);
+            if ($removedCount > 0) {
+                $request->session()->forget('checkout_order_id');
+
+                return redirect()->route('cart.index')
+                    ->with('error', 'One or more items in your basket were no longer available and have been removed.');
+            }
+
             $orderId = $request->session()->get('checkout_order_id');
             if ($orderId) {
                 $order = Order::with('items.listing.token.nft')
@@ -87,7 +96,19 @@ class CheckoutController extends Controller
 
                 if ($items->isNotEmpty()) {
                     $payCurrency = app(CurrencyCatalogInterface::class)->defaultPayCurrency();
-                    $order = app(CheckoutService::class)->createOrderFromCart($user, $payCurrency);
+                    try {
+                        $order = $checkoutService->createOrderFromCart($user, $payCurrency);
+                    } catch (UnavailableCartItemsException $e) {
+                        CartItem::where('user_id', $user->id)
+                            ->whereIn('listing_id', $e->listingIds())
+                            ->delete();
+
+                        $request->session()->forget('checkout_order_id');
+
+                        return redirect()->route('cart.index')
+                            ->with('error', 'One or more items in your basket were no longer available and have been removed.');
+                    }
+
                     $request->session()->put('checkout_order_id', $order->id);
                 }
             }
@@ -113,21 +134,10 @@ class CheckoutController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
-            'full_name' => ['required', 'string', 'max:255'],
-            'address' => ['required', 'string', 'max:255'],
-            'city' => ['required', 'string', 'max:255'],
-            'postal_code' => ['required', 'string', 'max:40'],
-            'provider' => ['required', 'in:mock_bank,mock_crypto,mock_wallet'],
-            'bank_account_name' => ['required_if:provider,mock_bank', 'string', 'max:255'],
-            'bank_sort_code' => ['required_if:provider,mock_bank', 'string', 'max:50'],
-            'bank_account_number' => ['required_if:provider,mock_bank', 'string', 'max:50'],
-            'bank_reference' => ['required_if:provider,mock_bank', 'string', 'max:255'],
-            'wallet_address' => ['required_if:provider,mock_crypto', 'string', 'max:255'],
-            'wallet_tag' => ['required_if:provider,mock_crypto', 'string', 'max:255'],
-            'wallet_network' => ['required_if:provider,mock_crypto', 'string', 'max:20'],
-            'wallet_currency' => ['required_if:provider,mock_wallet', 'string', 'max:10'],
-        ]);
+        $request->validate(
+            $this->checkoutValidationRules(),
+            $this->checkoutValidationMessages()
+        );
 
         if ($request->input('checkout_context') === 'creator_fee') {
             return $this->storeCreatorFeeCheckout($request);
@@ -147,42 +157,24 @@ class CheckoutController extends Controller
             return redirect('/cart')->with('error', 'Checkout expired. Please try again.');
         }
 
-        if ($request->input('provider') === 'mock_wallet') {
-            $walletCurrency = strtoupper($request->input('wallet_currency'));
-            $payAmount = (float) ($order->pay_total_amount ?? 0);
-            $payCurrency = strtoupper($order->pay_currency ?? 'GBP');
-
-            $walletService = app(WalletService::class);
-            $conversion = $walletService->convertAmount($payAmount, $payCurrency, $walletCurrency);
-            $debitAmount = (float) $conversion['amount'];
-
-            try {
-                $walletService->debit($request->user()->id, $walletCurrency, $debitAmount, [
-                    'order_id' => $order->id,
-                    'fx_provider' => $conversion['fx_provider'],
-                    'fx_rate' => [
-                        'from' => $payCurrency,
-                        'to' => $walletCurrency,
-                        'rate' => $conversion['fx_rate'],
-                    ],
-                    'fx_rated_at' => $conversion['fx_rated_at'],
-                    'metadata' => [
-                        'source' => 'wallet_checkout',
-                        'pay_currency' => $payCurrency,
-                        'pay_amount' => $payAmount,
-                    ],
-                ]);
-            } catch (\RuntimeException $e) {
-                return back()->with('error', 'Insufficient wallet balance for this purchase.');
-            }
+        try {
+            $intent = app(PaymentOrchestratorService::class)->processOrderPayment(
+                $order->load('items.listing.token'),
+                $request->user(),
+                $request->input('provider'),
+                $this->paymentPayload($request),
+                'success'
+            );
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage() === 'Insufficient wallet balance'
+                ? 'Insufficient wallet balance for this purchase.'
+                : $e->getMessage());
         }
 
-        app(PaymentService::class)->simulatePayment(
-            $order->load('items.listing.token'),
-            $request->user(),
-            $request->input('provider'),
-            'success'
-        );
+        if ($intent->status !== 'captured') {
+            $request->session()->forget('checkout_order_id');
+            return redirect('/cart')->with('error', 'Payment failed. Please try checkout again.');
+        }
 
         $purchasedListingIds = $order->items->pluck('listing_id')->filter()->all();
         if (! empty($purchasedListingIds)) {
@@ -239,69 +231,45 @@ class CheckoutController extends Controller
             'checkout_token' => (string) Str::uuid(),
         ]);
 
-        $updateData = [
-            'creation_fee_payment_state' => 'paid_unheld',
-            'creation_fee_refund_state' => 'none',
-            'creation_fee_order_id' => $order->id,
-            'creation_fee_provider' => $provider,
-            'creation_fee_amount_gbp' => $payAmount,
+        $paymentContext = [
+            'collection_id' => $collection?->id,
+            'creator_fee_draft_id' => $creatorFeeDraft['id'] ?? null,
+            'collection_name' => $creatorFeeDraft['name'] ?? $collection?->name,
+            'nft_count' => $isDraftCheckout
+                ? count($creatorFeeDraft['nfts'] ?? [])
+                : ($collection ? $collection->nfts()->count() : null),
         ];
 
-        if ($provider === 'mock_wallet') {
-            $walletCurrency = strtoupper((string) $request->input('wallet_currency'));
-            $walletService = app(WalletService::class);
-            $conversion = $walletService->convertAmount($payAmount, $payCurrency, $walletCurrency);
-
-            try {
-                $hold = $walletService->placeHold(
-                    $user->id,
-                    $walletCurrency,
-                    (float) $conversion['amount'],
-                    [
-                        'order_id' => $order->id,
-                        'collection_id' => $collection?->id,
-                        'creator_fee_draft_id' => $creatorFeeDraft['id'] ?? null,
-                        'fx_provider' => $conversion['fx_provider'],
-                        'fx_rate' => [
-                            'from' => $payCurrency,
-                            'to' => $walletCurrency,
-                            'rate' => $conversion['fx_rate'],
-                        ],
-                        'fx_rated_at' => $conversion['fx_rated_at'],
-                        'pay_currency' => $payCurrency,
-                        'pay_amount' => $payAmount,
-                    ]
-                );
-            } catch (\RuntimeException $e) {
-                return back()->with('error', 'Insufficient wallet balance for creator fee hold.');
-            }
-
-            $updateData['creation_fee_payment_state'] = 'held_wallet';
-            $updateData['creation_fee_hold_currency'] = $walletCurrency;
-            $updateData['creation_fee_hold_amount'] = (float) $conversion['amount'];
-            $updateData['creation_fee_hold_reference'] = $hold['hold_reference'];
-        } else {
-            $updateData['creation_fee_hold_currency'] = null;
-            $updateData['creation_fee_hold_amount'] = null;
-            $updateData['creation_fee_hold_reference'] = null;
+        try {
+            $paymentResult = app(PaymentOrchestratorService::class)->processCreatorFeePayment(
+                $order,
+                $user,
+                $provider,
+                $this->paymentPayload($request),
+                'success',
+                $paymentContext
+            );
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage() === 'Insufficient wallet balance'
+                ? 'Insufficient wallet balance for creator fee hold.'
+                : $e->getMessage());
         }
 
-        $intent = PaymentIntent::create([
-            'order_id' => $order->id,
-            'provider' => $provider,
-            'status' => 'captured',
-            'metadata' => [
-                'context' => 'creator_fee',
-                'collection_id' => $collection?->id,
-                'creator_fee_draft_id' => $creatorFeeDraft['id'] ?? null,
-                'collection_name' => $creatorFeeDraft['name'] ?? $collection?->name,
-                'nft_count' => $isDraftCheckout
-                    ? count($creatorFeeDraft['nfts'] ?? [])
-                    : ($collection ? $collection->nfts()->count() : null),
-                'amount' => $payAmount,
-                'currency' => $payCurrency,
-            ],
-        ]);
+        $intent = $paymentResult['intent'];
+        if ($intent->status !== 'captured') {
+            return back()->with('error', 'Creator fee payment failed.');
+        }
+
+        $updateData = [
+            'creation_fee_payment_state' => $paymentResult['creation_fee_payment_state'] ?? 'paid_unheld',
+            'creation_fee_refund_state' => 'none',
+            'creation_fee_order_id' => $order->id,
+            'creation_fee_provider' => $paymentResult['creation_fee_provider'] ?? $provider,
+            'creation_fee_amount_gbp' => $payAmount,
+            'creation_fee_hold_currency' => $paymentResult['creation_fee_hold_currency'] ?? null,
+            'creation_fee_hold_amount' => $paymentResult['creation_fee_hold_amount'] ?? null,
+            'creation_fee_hold_reference' => $paymentResult['creation_fee_hold_reference'] ?? null,
+        ];
 
         $order->update(['status' => 'paid']);
 
@@ -472,5 +440,121 @@ class CheckoutController extends Controller
         }
 
         return $slug;
+    }
+
+    private function paymentPayload(Request $request): array
+    {
+        return [
+            'bank_account_name' => $request->input('bank_account_name'),
+            'bank_sort_code' => $request->input('bank_sort_code'),
+            'bank_account_number' => $request->input('bank_account_number'),
+            'bank_reference' => $request->input('bank_reference'),
+            'wallet_address' => $request->input('wallet_address'),
+            'wallet_tag' => $request->input('wallet_tag'),
+            'wallet_network' => $request->input('wallet_network'),
+            'wallet_currency' => $request->input('wallet_currency'),
+        ];
+    }
+
+    private function checkoutValidationRules(): array
+    {
+        $enabledCurrencies = app(CurrencyCatalogInterface::class)->listEnabledCurrencies();
+
+        return [
+            'full_name' => [
+                'required',
+                'string',
+                'min:5',
+                'max:120',
+                'regex:/^(?=.{5,120}$)[A-Za-z][A-Za-z\'.-]+(?:\s+[A-Za-z][A-Za-z\'.-]+)+$/',
+            ],
+            'address' => [
+                'required',
+                'string',
+                'min:8',
+                'max:255',
+                'regex:/^(?=.{8,255}$)(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9][A-Za-z0-9\s,.\'\/#-]+$/',
+            ],
+            'city' => [
+                'required',
+                'string',
+                'min:2',
+                'max:80',
+                'regex:/^(?=.{2,80}$)[A-Za-z][A-Za-z\s\'.-]*$/',
+            ],
+            'postal_code' => [
+                'required',
+                'string',
+                'min:3',
+                'max:12',
+                'regex:/^(?=.{3,12}$)[A-Za-z0-9][A-Za-z0-9\s-]*$/',
+            ],
+            'provider' => ['required', 'in:mock_bank,mock_crypto,mock_wallet'],
+            'bank_account_name' => [
+                'required_if:provider,mock_bank',
+                'string',
+                'min:3',
+                'max:120',
+                'regex:/^(?=.{3,120}$)[A-Za-z0-9][A-Za-z0-9\s&.\'-]*$/',
+            ],
+            'bank_sort_code' => [
+                'required_if:provider,mock_bank',
+                'string',
+                'regex:/^\d{2}-\d{2}-\d{2}$/',
+            ],
+            'bank_account_number' => [
+                'required_if:provider,mock_bank',
+                'string',
+                'regex:/^\d{8}$/',
+            ],
+            'bank_reference' => [
+                'required_if:provider,mock_bank',
+                'string',
+                'min:4',
+                'max:40',
+                'regex:/^(?=.{4,40}$)[A-Za-z0-9][A-Za-z0-9\s\/#-]*$/',
+            ],
+            'wallet_address' => [
+                'required_if:provider,mock_crypto',
+                'string',
+                'max:128',
+                'regex:/^(0x[a-fA-F0-9]{40}|[A-Za-z0-9]{24,128})$/',
+            ],
+            'wallet_tag' => [
+                'required_if:provider,mock_crypto',
+                'string',
+                'min:3',
+                'max:50',
+                'regex:/^(?=.{3,50}$)[A-Za-z0-9][A-Za-z0-9._-]*$/',
+            ],
+            'wallet_network' => [
+                'required_if:provider,mock_crypto',
+                'string',
+                'max:20',
+                'regex:/^[A-Z0-9_-]{2,20}$/',
+            ],
+            'wallet_currency' => [
+                'required_if:provider,mock_wallet',
+                'string',
+                Rule::in($enabledCurrencies),
+            ],
+        ];
+    }
+
+    private function checkoutValidationMessages(): array
+    {
+        return [
+            'full_name.regex' => 'Enter your real full name using at least first and last name.',
+            'address.regex' => 'Enter a valid street address that includes both letters and numbers.',
+            'city.regex' => 'City names should only contain letters, spaces, hyphens, apostrophes, or periods.',
+            'postal_code.regex' => 'Enter a valid postal code using letters, numbers, spaces, or hyphens.',
+            'bank_account_name.regex' => 'Enter a valid bank account name.',
+            'bank_sort_code.regex' => 'Sort code must be in the format 12-34-56.',
+            'bank_account_number.regex' => 'Account number must be exactly 8 digits.',
+            'bank_reference.regex' => 'Payment reference can only use letters, numbers, spaces, hyphens, slashes, or #.',
+            'wallet_address.regex' => 'Enter a valid wallet address.',
+            'wallet_tag.regex' => 'Memo / Tag can only use letters, numbers, dots, hyphens, or underscores.',
+            'wallet_network.regex' => 'Wallet network must be a valid currency or network code.',
+        ];
     }
 }

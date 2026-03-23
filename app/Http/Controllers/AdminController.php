@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 use App\Models\Collection;
+use App\Models\Listing;
 use App\Models\Nft;
+use App\Models\NftToken;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PaymentIntent;
 use App\Models\SalesHistory;
 use App\Models\User;
 use App\Models\WalletTransaction;
+use App\Services\BlockchainLedgerService;
 use App\Services\WalletService;
 use App\Services\UserNotificationService;
 use Illuminate\Http\Request;
@@ -354,9 +357,16 @@ class AdminController extends Controller
             $seller = $item->listing?->seller;
 
             if ($item->token && $seller) {
-                $item->token->update([
-                    'owner_user_id' => $seller->id,
-                    'status' => 'owned',
+                app(BlockchainLedgerService::class)->transferToken($item->token, $seller->id, [
+                    'transaction_type' => 'refund_reversal',
+                    'event_type' => 'refund_transfer',
+                    'initiated_by_user_id' => auth()->id(),
+                    'order_id' => $item->order_id,
+                    'listing_id' => $item->listing_id,
+                    'provider' => 'refund_approved',
+                    'metadata' => [
+                        'order_item_id' => $item->id,
+                    ],
                 ]);
             }
 
@@ -453,6 +463,9 @@ class AdminController extends Controller
         }
 
         DB::transaction(function () use ($collection) {
+            $approvedAt = now();
+            $approvedBy = auth()->id();
+
             if ($collection->creation_fee_payment_state === 'held_wallet' && filled($collection->creation_fee_hold_reference)) {
                 app(WalletService::class)->captureHold((string) $collection->creation_fee_hold_reference);
                 $collection->creation_fee_payment_state = 'consumed';
@@ -462,8 +475,8 @@ class AdminController extends Controller
 
             $collection->approval_status = Collection::APPROVAL_APPROVED;
             $collection->is_public = true;
-            $collection->approved_at = now();
-            $collection->approved_by = auth()->id();
+            $collection->approved_at = $approvedAt;
+            $collection->approved_by = $approvedBy;
             $collection->rejected_at = null;
             $collection->rejected_by = null;
             $collection->rejection_reason = null;
@@ -473,13 +486,49 @@ class AdminController extends Controller
                 ->where('collection_id', $collection->id)
                 ->update([
                     'approval_status' => Nft::APPROVAL_APPROVED,
-                    'approved_at' => now(),
-                    'approved_by' => auth()->id(),
+                    'approved_at' => $approvedAt,
+                    'approved_by' => $approvedBy,
                     'rejected_at' => null,
                     'rejected_by' => null,
                     'rejection_reason' => null,
                     'is_active' => true,
                 ]);
+
+            $sellerUserId = (int) ($collection->submitted_by_user_id ?? 0);
+            if ($sellerUserId <= 0) {
+                return;
+            }
+
+            $collection->load('nfts.tokens.listing');
+
+            foreach ($collection->nfts as $nft) {
+                $editionCount = max(1, (int) ($nft->editions_total ?? 1));
+
+                for ($serialNumber = 1; $serialNumber <= $editionCount; $serialNumber++) {
+                    $token = NftToken::firstOrCreate(
+                        [
+                            'nft_id' => $nft->id,
+                            'serial_number' => $serialNumber,
+                        ],
+                        [
+                            'owner_user_id' => $sellerUserId,
+                            'status' => 'listed',
+                        ]
+                    );
+
+                    app(BlockchainLedgerService::class)->ensureChainTokenForToken($token);
+
+                    Listing::firstOrCreate(
+                        ['token_id' => $token->id],
+                        [
+                            'seller_user_id' => $sellerUserId,
+                            'status' => 'active',
+                            'ref_amount' => (float) ($nft->primary_ref_amount ?? 0),
+                            'ref_currency' => strtoupper((string) ($nft->primary_ref_currency ?? 'GBP')),
+                        ]
+                    );
+                }
+            }
         });
 
         return redirect()

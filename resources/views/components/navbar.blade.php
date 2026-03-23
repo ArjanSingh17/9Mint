@@ -3,9 +3,163 @@
   <div class="logo-container">
     <a href="/homepage" class="logo-link">
       <img src="{{ asset('images/9mint.png') }}" alt="9 Mint Logo" class="logo-image" />
-      {{-- <img src="{{ asset('images/9mintname.png') }}" alt="9 Mint" class="logo-wordmark" /> --}}
     </a>
   </div>
+
+  {{-- Cart/auth data (used by quick-actions + nav-auth) --}}
+  @php
+    $cartCount = 0;
+    $walletIsLinked = false;
+    $walletBalances = collect();
+    $unreadNotificationsCount = 0;
+    $unreadBellNotifications = collect();
+    $friendRequestUnreadCount = 0;
+    $singleFriendRequesterName = null;
+    $adminRefundQueueCount = 0;
+    $adminCollectionApprovalsCount = 0;
+    if (auth()->check()) {
+      $cartCount = \App\Models\CartItem::where('user_id', auth()->id())->sum('quantity');
+      $walletIsLinked = filled(trim((string) auth()->user()->wallet_address));
+      $unreadNotificationsCount = \App\Models\UserNotification::where('user_id', auth()->id())->whereNull('read_at')->count();
+      $unreadBellNotifications = \App\Models\UserNotification::where('user_id', auth()->id())
+        ->whereNull('read_at')
+        ->latest('created_at')
+        ->limit(8)
+        ->get();
+      $friendRequestUnreadCount = \App\Models\UserNotification::where('user_id', auth()->id())
+        ->whereNull('read_at')
+        ->where('type', 'friend_request_received')
+        ->count();
+
+      if ($friendRequestUnreadCount === 1) {
+        $singleFriendRequest = \App\Models\UserNotification::where('user_id', auth()->id())
+          ->whereNull('read_at')
+          ->where('type', 'friend_request_received')
+          ->latest('created_at')
+          ->first();
+
+        $singleFriendRequesterName = trim((string) data_get($singleFriendRequest?->data, 'requester_name', ''));
+        if ($singleFriendRequesterName === '') {
+          $singleFriendRequesterName = 'Someone';
+        }
+      }
+
+      if (Auth::user()->canAccessAdminFeatures()) {
+        $adminRefundQueueCount = \App\Models\OrderItem::where('lifecycle_status', \App\Models\OrderItem::LIFECYCLE_REFUND_REQUESTED)->count();
+        $adminCollectionApprovalsCount = \App\Models\Collection::where('approval_status', \App\Models\Collection::APPROVAL_PENDING)->count();
+      }
+
+      if ($walletIsLinked) {
+        $currencyCatalog = app(\App\Services\Pricing\CurrencyCatalogInterface::class);
+        $enabledCurrencies = $currencyCatalog->listEnabledCurrencies();
+        if (empty($enabledCurrencies)) {
+          $enabledCurrencies = [$currencyCatalog->defaultPayCurrency()];
+        }
+
+        $walletRows = collect();
+        if (\Illuminate\Support\Facades\Schema::hasTable('wallets')) {
+          $walletRows = \App\Models\Wallet::query()
+            ->where('user_id', auth()->id())
+            ->get()
+            ->keyBy('currency');
+        }
+
+        $walletBalances = collect($enabledCurrencies)->map(function ($currency) use ($walletRows) {
+          $walletRow = $walletRows->get($currency);
+          return (object) [
+            'currency' => $currency,
+            'balance' => (float) ($walletRow->balance ?? 0),
+          ];
+        });
+      }
+    }
+    $remainingUnreadNotifications = $unreadBellNotifications->reject(function ($notification) {
+      return ($notification->type ?? '') === 'friend_request_received';
+    })->values();
+  @endphp
+
+  {{-- Always-visible quick actions (cart + bell) — shown on mobile beside hamburger --}}
+  <div class="nav-quick-actions">
+    @auth
+      <a href="/cart" class="nav-auth__basket-link">
+        <button class="basket-btn">
+          <span class="basket-icon">🛒</span>
+          @if($cartCount > 0)
+            <span class="basket-badge">{{ $cartCount }}</span>
+          @endif
+        </button>
+      </a>
+
+      <details class="nav-dropdown nav-dropdown--notifications">
+        <summary>
+          🔔
+          @if($unreadNotificationsCount > 0)
+            <span class="basket-badge">{{ $unreadNotificationsCount }}</span>
+          @endif
+        </summary>
+        <div class="nav-links__menu nav-links__menu--notifications">
+          @php $hasDropdownItems = false; @endphp
+
+          @if(Auth::user()->canAccessAdminFeatures() && $adminRefundQueueCount > 0)
+            @php $hasDropdownItems = true; @endphp
+            <a href="{{ route('admin.refunds') }}">
+              @if($adminRefundQueueCount === 1)
+                1 refund request is waiting for review
+              @else
+                {{ $adminRefundQueueCount }} refund requests
+              @endif
+            </a>
+          @endif
+
+          @if(Auth::user()->canAccessAdminFeatures() && $adminCollectionApprovalsCount > 0)
+            @php $hasDropdownItems = true; @endphp
+            <a href="{{ route('admin.approvals.index') }}">
+              @if($adminCollectionApprovalsCount === 1)
+                1 collection is waiting for approval
+              @else
+                {{ $adminCollectionApprovalsCount }} collection approvals
+              @endif
+            </a>
+          @endif
+
+          @if($friendRequestUnreadCount > 0)
+            @php $hasDropdownItems = true; @endphp
+            <a href="{{ route('notifications.index') }}">
+              @if($friendRequestUnreadCount === 1)
+                <strong>{{ $singleFriendRequesterName }} wants to be your friend</strong>
+              @else
+                <strong>{{ $friendRequestUnreadCount }} new friend requests</strong>
+              @endif
+            </a>
+          @endif
+
+          @foreach($remainingUnreadNotifications as $notification)
+            @php $hasDropdownItems = true; @endphp
+            <a href="{{ route('notifications.index') }}">
+              <strong>{{ $notification->title }}</strong><br>
+              <small>{{ optional($notification->created_at)->format('Y-m-d H:i') }}</small>
+            </a>
+          @endforeach
+
+          @if(!$hasDropdownItems)
+            <span class="orders-meta nav-notification-empty">No notifications yet.</span>
+          @endif
+
+          <a href="{{ route('notifications.index') }}">View all notifications</a>
+        </div>
+      </details>
+    @endauth
+  </div>
+
+  {{-- Hamburger (mobile only) --}}
+  <button type="button" class="nav-hamburger" data-nav-hamburger aria-label="Toggle menu" aria-expanded="false">
+    <span class="nav-hamburger__bar"></span>
+    <span class="nav-hamburger__bar"></span>
+    <span class="nav-hamburger__bar"></span>
+  </button>
+
+  {{-- Collapsible section: links + search + overflow auth --}}
+  <div class="nav-collapsible" data-nav-collapsible>
 
   {{-- Links --}}
   <div class="nav-links">
@@ -70,77 +224,8 @@
     </div>
   </form>
 
-
-
-  {{-- Cart/auth --}}
+  {{-- Auth section inside collapsible --}}
   <div class="nav-auth">
-    @php
-      $cartCount = 0;
-      $walletIsLinked = false;
-      $walletBalances = collect();
-      $unreadNotificationsCount = 0;
-      $unreadBellNotifications = collect();
-      $friendRequestUnreadCount = 0;
-      $singleFriendRequesterName = null;
-      $adminRefundQueueCount = 0;
-      $adminCollectionApprovalsCount = 0;
-      if (auth()->check()) {
-        $cartCount = \App\Models\CartItem::where('user_id', auth()->id())->sum('quantity');
-        $walletIsLinked = filled(trim((string) auth()->user()->wallet_address));
-        $unreadNotificationsCount = \App\Models\UserNotification::where('user_id', auth()->id())->whereNull('read_at')->count();
-        $unreadBellNotifications = \App\Models\UserNotification::where('user_id', auth()->id())
-          ->whereNull('read_at')
-          ->latest('created_at')
-          ->limit(8)
-          ->get();
-        $friendRequestUnreadCount = \App\Models\UserNotification::where('user_id', auth()->id())
-          ->whereNull('read_at')
-          ->where('type', 'friend_request_received')
-          ->count();
-
-        if ($friendRequestUnreadCount === 1) {
-          $singleFriendRequest = \App\Models\UserNotification::where('user_id', auth()->id())
-            ->whereNull('read_at')
-            ->where('type', 'friend_request_received')
-            ->latest('created_at')
-            ->first();
-
-          $singleFriendRequesterName = trim((string) data_get($singleFriendRequest?->data, 'requester_name', ''));
-          if ($singleFriendRequesterName === '') {
-            $singleFriendRequesterName = 'Someone';
-          }
-        }
-
-        if (Auth::user()->role === 'admin') {
-          $adminRefundQueueCount = \App\Models\OrderItem::where('lifecycle_status', \App\Models\OrderItem::LIFECYCLE_REFUND_REQUESTED)->count();
-          $adminCollectionApprovalsCount = \App\Models\Collection::where('approval_status', \App\Models\Collection::APPROVAL_PENDING)->count();
-        }
-
-        if ($walletIsLinked) {
-          $currencyCatalog = app(\App\Services\Pricing\CurrencyCatalogInterface::class);
-          $enabledCurrencies = $currencyCatalog->listEnabledCurrencies();
-          if (empty($enabledCurrencies)) {
-            $enabledCurrencies = [$currencyCatalog->defaultPayCurrency()];
-          }
-
-          $walletRows = collect();
-          if (\Illuminate\Support\Facades\Schema::hasTable('wallets')) {
-            $walletRows = \App\Models\Wallet::query()
-              ->where('user_id', auth()->id())
-              ->get()
-              ->keyBy('currency');
-          }
-
-          $walletBalances = collect($enabledCurrencies)->map(function ($currency) use ($walletRows) {
-            $walletRow = $walletRows->get($currency);
-            return (object) [
-              'currency' => $currency,
-              'balance' => (float) ($walletRow->balance ?? 0),
-            ];
-          });
-        }
-      }
-    @endphp
     @auth
       @if($walletIsLinked)
         <div class="wallet-switcher" data-wallet-switcher>
@@ -157,8 +242,9 @@
       @endif
     @endauth
 
+    {{-- Desktop duplicates of cart/bell (hidden on mobile, where quick-actions shows them) --}}
     @auth
-      <a href="/cart" class="nav-auth__basket-link">
+      <a href="/cart" class="nav-auth__basket-link nav-auth__desktop-only">
         <button class="basket-btn">
           <span class="basket-icon">🛒</span>
           @if($cartCount > 0)
@@ -166,10 +252,8 @@
           @endif
         </button>
       </a>
-    @endauth
 
-    @auth
-      <details class="nav-dropdown nav-dropdown--notifications">
+      <details class="nav-dropdown nav-dropdown--notifications nav-auth__desktop-only">
         <summary>
           🔔
           @if($unreadNotificationsCount > 0)
@@ -177,55 +261,38 @@
           @endif
         </summary>
         <div class="nav-links__menu nav-links__menu--notifications">
-          @php
-            $remainingUnreadNotifications = $unreadBellNotifications->reject(function ($notification) {
-              return ($notification->type ?? '') === 'friend_request_received';
-            })->values();
-            $hasDropdownItems = false;
-          @endphp
+          @php $hasDropdownItems2 = false; @endphp
 
-          @if(Auth::user()->role === 'admin' && $adminRefundQueueCount > 0)
-            @php $hasDropdownItems = true; @endphp
+          @if(Auth::user()->canAccessAdminFeatures() && $adminRefundQueueCount > 0)
+            @php $hasDropdownItems2 = true; @endphp
             <a href="{{ route('admin.refunds') }}">
-              @if($adminRefundQueueCount === 1)
-                1 refund request is waiting for review
-              @else
-                {{ $adminRefundQueueCount }} refund requests
-              @endif
+              {{ $adminRefundQueueCount === 1 ? '1 refund request' : $adminRefundQueueCount . ' refund requests' }}
             </a>
           @endif
 
-          @if(Auth::user()->role === 'admin' && $adminCollectionApprovalsCount > 0)
-            @php $hasDropdownItems = true; @endphp
+          @if(Auth::user()->canAccessAdminFeatures() && $adminCollectionApprovalsCount > 0)
+            @php $hasDropdownItems2 = true; @endphp
             <a href="{{ route('admin.approvals.index') }}">
-              @if($adminCollectionApprovalsCount === 1)
-                1 collection is waiting for approval
-              @else
-                {{ $adminCollectionApprovalsCount }} collection approvals
-              @endif
+              {{ $adminCollectionApprovalsCount === 1 ? '1 collection approval' : $adminCollectionApprovalsCount . ' collection approvals' }}
             </a>
           @endif
 
           @if($friendRequestUnreadCount > 0)
-            @php $hasDropdownItems = true; @endphp
+            @php $hasDropdownItems2 = true; @endphp
             <a href="{{ route('notifications.index') }}">
-              @if($friendRequestUnreadCount === 1)
-                <strong>{{ $singleFriendRequesterName }} wants to be your friend</strong>
-              @else
-                <strong>{{ $friendRequestUnreadCount }} new friend requests</strong>
-              @endif
+              <strong>{{ $friendRequestUnreadCount === 1 ? ($singleFriendRequesterName . ' wants to be your friend') : ($friendRequestUnreadCount . ' new friend requests') }}</strong>
             </a>
           @endif
 
           @foreach($remainingUnreadNotifications as $notification)
-            @php $hasDropdownItems = true; @endphp
+            @php $hasDropdownItems2 = true; @endphp
             <a href="{{ route('notifications.index') }}">
               <strong>{{ $notification->title }}</strong><br>
               <small>{{ optional($notification->created_at)->format('Y-m-d H:i') }}</small>
             </a>
           @endforeach
 
-          @if(!$hasDropdownItems)
+          @if(!$hasDropdownItems2)
             <span class="orders-meta nav-notification-empty">No notifications yet.</span>
           @endif
 
@@ -235,7 +302,7 @@
     @endauth
 
     @auth
-      @if(Auth::user()->role === 'admin')
+      @if(Auth::user()->canAccessAdminFeatures())
         <a href="{{ route('admin.dashboard') }}" class="nav-btn admin-dashboard-btn">
           Admin
         </a>
@@ -245,26 +312,12 @@
         @csrf
         <button type="submit" class="nav-btn signout">Logout</button>
       </form>
-
-      {{-- <a href="{{ route('profile.show', ['username' => auth()->user()->name]) }}" class="nav-btn profile-icon" title="My Profile">
-        @if(!empty(auth()->user()->profile_image_url))
-          <img
-            src="{{ asset(ltrim(auth()->user()->profile_image_url, '/')) }}"
-            alt="{{ auth()->user()->name }} avatar"
-            style="width: 100%; height: 100%; border-radius: 999px; object-fit: cover; display: block;"
-          >
-        @else
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
-        @endif
-      </a> --}}
     @else
       <a href="{{ route('login') }}" class="nav-btn signin">Login / Register</a>
     @endauth
   </div>
+
+  </div>{{-- /nav-collapsible --}}
 </nav>
 
 <script>
@@ -422,5 +475,24 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
+});
+
+// Hamburger toggle
+document.addEventListener('DOMContentLoaded', function () {
+  var hamburger = document.querySelector('[data-nav-hamburger]');
+  var collapsible = document.querySelector('[data-nav-collapsible]');
+  if (!hamburger || !collapsible) return;
+
+  hamburger.addEventListener('click', function () {
+    var isOpen = collapsible.classList.toggle('is-open');
+    hamburger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!hamburger.contains(e.target) && !collapsible.contains(e.target)) {
+      collapsible.classList.remove('is-open');
+      hamburger.setAttribute('aria-expanded', 'false');
+    }
+  });
 });
 </script>

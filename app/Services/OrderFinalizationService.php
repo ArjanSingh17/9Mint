@@ -3,105 +3,111 @@
 namespace App\Services;
 
 use App\Models\Listing;
-use App\Models\OrderItem;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\PaymentIntent;
 use App\Models\SalesHistory;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-class PaymentService
+class OrderFinalizationService
 {
     private const HOLD_DAYS = 7;
 
-    public function simulatePayment(Order $order, $user, string $provider, string $outcome = 'success'): PaymentIntent
+    public function finalizeCapturedOrder(Order $order, $user, string $provider, PaymentIntent $intent): void
     {
-        return DB::transaction(function () use ($order, $user, $provider, $outcome) {
+        DB::transaction(function () use ($order, $user, $provider, $intent) {
             $walletAddressService = app(WalletAddressService::class);
+            $blockchainLedger = app(BlockchainLedgerService::class);
             $platformUserId = User::where('name', '9Mint')->value('id');
-            $intent = PaymentIntent::create([
-                'order_id' => $order->id,
-                'provider' => $provider,
-                'status' => 'created',
-                'metadata' => ['requested_at' => now()->toIso8601String()],
-            ]);
+            $now = now();
+            $holdUntil = $now->copy()->addDays(self::HOLD_DAYS);
 
-            if ($outcome === 'success') {
-                $now = now();
-                $holdUntil = $now->copy()->addDays(self::HOLD_DAYS);
+            $order->loadMissing('items.listing.token.nft');
 
-                foreach ($order->items as $item) {
-                    if ($item->listing) {
-                        $item->listing->update([
-                            'status' => 'sold',
-                            'reserved_until' => null,
-                            'reserved_by_user_id' => null,
-                        ]);
-                    }
-                    if ($item->token) {
-                        $isFirstSale = empty($item->token->first_sale_order_id);
-                        $item->token->update([
-                            'owner_user_id' => $user->id,
-                            'status' => 'owned',
-                            'first_sale_order_id' => $item->token->first_sale_order_id ?? $order->id,
-                        ]);
-                        if ($isFirstSale && $item->token->nft) {
-                            $nft = $item->token->nft;
-                            $remaining = max(0, (int) $nft->editions_remaining - 1);
-                            $nft->update(['editions_remaining' => $remaining]);
-                        }
-                    }
+            foreach ($order->items as $item) {
+                if ($item->listing) {
+                    $item->listing->update([
+                        'status' => 'sold',
+                        'reserved_until' => null,
+                        'reserved_by_user_id' => null,
+                    ]);
+                }
 
-                    $settlementMetadata = [];
-                    if ($item->listing) {
-                        $settlementMetadata = $this->buildSettlementMetadata($item, $platformUserId, $walletAddressService);
-                    }
-
-                    SalesHistory::create([
-                        'listing_id' => $item->listing_id,
-                        'token_id' => $item->token_id,
+                if ($item->token) {
+                    $isFirstSale = empty($item->token->first_sale_order_id);
+                    $blockchainLedger->transferToken($item->token, $user->id, [
+                        'transaction_type' => $isFirstSale ? 'primary_sale' : 'secondary_sale',
+                        'event_type' => 'sale_transfer',
+                        'initiated_by_user_id' => $user->id,
                         'order_id' => $order->id,
-                        'pay_amount' => ($item->pay_unit_amount ?? 0) * ($item->quantity ?? 1),
-                        'pay_currency' => $item->pay_currency ?? ($order->pay_currency ?? 'GBP'),
-                        'sold_at' => $now,
-                        'settlement_status' => SalesHistory::SETTLEMENT_PENDING,
-                        'settlement_eligible_at' => $holdUntil,
-                        'settlement_metadata' => $settlementMetadata,
+                        'listing_id' => $item->listing_id,
+                        'provider' => $provider,
+                        'metadata' => [
+                            'payment_intent_id' => $intent->id,
+                            'sale_type' => $isFirstSale ? 'primary' : 'secondary',
+                        ],
                     ]);
 
-                    $item->update([
-                        'lifecycle_status' => OrderItem::LIFECYCLE_HOLD_PENDING,
-                        'hold_expires_at' => $holdUntil,
-                        'hold_extended_until' => null,
-                        'refund_requested_at' => null,
-                        'refund_decided_at' => null,
-                        'investigation_requested_at' => null,
-                        'finalized_at' => null,
-                        'refund_reason' => null,
-                        'refund_notes' => null,
-                        'refund_denial_reason' => null,
-                        'refund_decided_by_user_id' => null,
-                    ]);
-                }
-
-                $order->update(['status' => 'paid']);
-                $intent->update(['status' => 'captured']);
-            } else {
-                foreach ($order->items as $item) {
-                    if ($item->listing) {
-                        $item->listing->update([
-                            'status' => 'active',
-                            'reserved_until' => null,
-                            'reserved_by_user_id' => null,
-                        ]);
+                    if ($isFirstSale && $item->token->nft) {
+                        $nft = $item->token->nft;
+                        $remaining = max(0, (int) $nft->editions_remaining - 1);
+                        $nft->update(['editions_remaining' => $remaining]);
                     }
                 }
 
-                $order->update(['status' => 'failed']);
-                $intent->update(['status' => 'failed']);
+                $settlementMetadata = [];
+                if ($item->listing) {
+                    $settlementMetadata = $this->buildSettlementMetadata($item, $platformUserId, $walletAddressService);
+                }
+
+                SalesHistory::create([
+                    'listing_id' => $item->listing_id,
+                    'token_id' => $item->token_id,
+                    'order_id' => $order->id,
+                    'pay_amount' => ($item->pay_unit_amount ?? 0) * ($item->quantity ?? 1),
+                    'pay_currency' => $item->pay_currency ?? ($order->pay_currency ?? 'GBP'),
+                    'sold_at' => $now,
+                    'settlement_status' => SalesHistory::SETTLEMENT_PENDING,
+                    'settlement_eligible_at' => $holdUntil,
+                    'settlement_metadata' => $settlementMetadata,
+                ]);
+
+                $item->update([
+                    'lifecycle_status' => OrderItem::LIFECYCLE_HOLD_PENDING,
+                    'hold_expires_at' => $holdUntil,
+                    'hold_extended_until' => null,
+                    'refund_requested_at' => null,
+                    'refund_decided_at' => null,
+                    'investigation_requested_at' => null,
+                    'finalized_at' => null,
+                    'refund_reason' => null,
+                    'refund_notes' => null,
+                    'refund_denial_reason' => null,
+                    'refund_decided_by_user_id' => null,
+                ]);
             }
 
-            return $intent->fresh();
+            $order->update(['status' => 'paid']);
+        });
+    }
+
+    public function markFailedOrderPayment(Order $order, PaymentIntent $intent): void
+    {
+        DB::transaction(function () use ($order) {
+            $order->loadMissing('items.listing');
+
+            foreach ($order->items as $item) {
+                if ($item->listing) {
+                    $item->listing->update([
+                        'status' => 'active',
+                        'reserved_until' => null,
+                        'reserved_by_user_id' => null,
+                    ]);
+                }
+            }
+
+            $order->update(['status' => 'failed']);
         });
     }
 

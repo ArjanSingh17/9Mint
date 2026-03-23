@@ -7,6 +7,7 @@ use App\Models\Listing;
 use App\Models\Nft;
 use App\Models\OrderItem;
 use App\Models\NftToken;
+use App\Services\OwnershipService;
 use App\Services\Pricing\CurrencyCatalogInterface;
 use App\Services\Pricing\PricingService;
 
@@ -21,7 +22,7 @@ class NftController extends Controller
         $collection = $nft->collection;
         $viewer = auth()->user();
         $canManage = $viewer && (
-            $viewer->role === 'admin'
+            $viewer->canAccessAdminFeatures()
             || (int) $nft->submitted_by_user_id === (int) $viewer->id
             || ($collection && (int) $collection->submitted_by_user_id === (int) $viewer->id)
             || ($collection && empty($collection->submitted_by_user_id) && !empty($collection->creator_name) && $collection->creator_name === $viewer->name)
@@ -81,10 +82,10 @@ class NftController extends Controller
         $eligibleTokenIds = [];
         if (auth()->check()) {
             $user = auth()->user();
+            $ownership = app(OwnershipService::class);
 
-            $ownedTokens = NftToken::with('listing')
-                ->where('nft_id', $nft->id)
-                ->where('owner_user_id', $user->id)
+            $ownedTokens = $ownership->ownedTokensQueryForNft($user->id, $nft->id)
+                ->with('listing')
                 ->get();
 
             $eligibleTokenIds = OrderItem::whereIn('token_id', $ownedTokens->pluck('id'))

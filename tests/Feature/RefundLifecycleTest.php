@@ -5,20 +5,21 @@ namespace Tests\Feature;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
-use App\Services\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Tests\Traits\PaymentTestHelper;
 
 class RefundLifecycleTest extends TestCase
 {
+    use PaymentTestHelper;
     use RefreshDatabase;
 
     public function test_hold_locked_token_cannot_be_listed_or_downloaded_until_finalized(): void
     {
         [$buyer, $seller, $order, $tokenId] = $this->seedSaleData();
 
-        app(PaymentService::class)->simulatePayment($order, $buyer, 'mock_wallet', 'success');
+        $this->simulatePayment($order, $buyer, 'mock_wallet', 'success');
         $orderItem = OrderItem::query()->where('order_id', $order->id)->firstOrFail();
 
         $this->actingAs($buyer)
@@ -39,7 +40,7 @@ class RefundLifecycleTest extends TestCase
     public function test_refund_request_extends_hold_by_three_days(): void
     {
         [$buyer, $seller, $order] = $this->seedSaleData();
-        app(PaymentService::class)->simulatePayment($order, $buyer, 'mock_wallet', 'success');
+        $this->simulatePayment($order, $buyer, 'mock_wallet', 'success');
         $item = OrderItem::query()->where('order_id', $order->id)->firstOrFail();
 
         $this->actingAs($buyer)
@@ -59,7 +60,7 @@ class RefundLifecycleTest extends TestCase
     public function test_admin_denial_requires_reason_and_approval_cancels_settlement(): void
     {
         [$buyer, $seller, $order] = $this->seedSaleData();
-        app(PaymentService::class)->simulatePayment($order, $buyer, 'mock_wallet', 'success');
+        $this->simulatePayment($order, $buyer, 'mock_wallet', 'success');
         $item = OrderItem::query()->where('order_id', $order->id)->firstOrFail();
 
         $this->actingAs($buyer)
@@ -92,6 +93,10 @@ class RefundLifecycleTest extends TestCase
             'token_id' => $item->token_id,
             'settlement_status' => 'cancelled',
         ]);
+        $this->assertSame(
+            $seller->id,
+            app(\App\Services\OwnershipService::class)->ownerUserIdForToken($item->token_id)
+        );
     }
 
     private function seedSaleData(): array

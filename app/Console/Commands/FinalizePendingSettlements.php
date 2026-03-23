@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Services\PaymentService;
+use App\Services\OrderFinalizationService;
 use Illuminate\Console\Command;
 
 class FinalizePendingSettlements extends Command
@@ -11,9 +11,9 @@ class FinalizePendingSettlements extends Command
 
     protected $description = 'Finalize held NFT settlements whose release time has passed';
 
-    public function handle(PaymentService $paymentService): int
+    public function handle(OrderFinalizationService $orderFinalization): int
     {
-        $count = $paymentService->finalizeMaturedSettlements();
+        $count = $orderFinalization->finalizeMaturedSettlements();
         $this->info("Finalized settlements: {$count}");
 
         return self::SUCCESS;

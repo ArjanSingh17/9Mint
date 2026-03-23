@@ -245,8 +245,12 @@ class SearchController extends Controller
     public function collectionsPage(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
-        $sort = (string) $request->query('sort', 'newest');
+        $sort = (string) $request->query('sort', 'default');
+        $currency = strtoupper(trim((string) $request->query('currency', '')));
+        $minPrice = $request->query('min_price');
+        $maxPrice = $request->query('max_price');
         $inStock = $request->boolean('in_stock');
+        $oneOfOne = $request->boolean('one_of_one');
 
         $query = Collection::query()
             ->approved()
@@ -254,15 +258,10 @@ class SearchController extends Controller
                 $q->marketVisible();
             })
             ->with(['nfts' => function ($q) {
-                $q->marketVisible()->orderBy('id');
+                $q->marketVisible()
+                    ->withAvg('reviews', 'rating')
+                    ->orderBy('id');
             }]);
-
-        if ($q !== '') {
-            $query->where(function ($builder) use ($q) {
-                $builder->where('name', 'like', "%{$q}%")
-                    ->orWhere('slug', 'like', "%{$q}%");
-            });
-        }
 
         $collections = $query->get();
         $collectionIds = $collections->pluck('id')->all();
@@ -286,23 +285,16 @@ class SearchController extends Controller
             $collection->total_editions_count = (int) $collection->nfts->sum('editions_total');
         }
 
-        if ($inStock) {
-            $collections = $collections->filter(fn ($collection) => (int) ($collection->listed_editions_count ?? 0) > 0)->values();
-        }
-
-        $collections = match ($sort) {
-            'name-asc' => $collections->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values(),
-            'name-desc' => $collections->sortByDesc('name', SORT_NATURAL | SORT_FLAG_CASE)->values(),
-            'listed-desc' => $collections->sortByDesc('listed_editions_count')->values(),
-            default => $collections->sortByDesc('created_at')->values(),
-        };
-
         return view('search.collections', [
             'collections' => $collections,
             'filters' => [
                 'q' => $q,
                 'sort' => $sort,
+                'currency' => $currency,
+                'min_price' => $minPrice,
+                'max_price' => $maxPrice,
                 'in_stock' => $inStock,
+                'one_of_one' => $oneOfOne,
             ],
         ]);
     }

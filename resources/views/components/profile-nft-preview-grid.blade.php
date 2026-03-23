@@ -41,12 +41,8 @@
                 color: inherit;
             }
 
-            .profile-preview-card img {
+            .profile-preview-card .nft-collection-thumb {
                 width: 100%;
-                aspect-ratio: 1 / 1.4;
-                object-fit: contain;
-                background: color-mix(in srgb, var(--surface-input) 70%, #000 30%);
-                display: block;
             }
 
             .profile-preview-card span {
@@ -227,7 +223,10 @@
                 @if (!empty($row['unlist_action']))
                     <article class="profile-preview-card" data-preview-card>
                         <a href="{{ $row['href'] }}" class="profile-preview-card__link">
-                            <img src="{{ asset(ltrim($row['thumbnail_url'] ?? $row['image_url'], '/')) }}" alt="{{ $row['name'] }}" loading="lazy">
+                            @php $thumbUrl = asset(ltrim($row['thumbnail_url'] ?? $row['image_url'], '/')); @endphp
+                            <div class="nft-collection-thumb" style="--thumb-bg-image: url('{{ $thumbUrl }}');">
+                                <img src="{{ $thumbUrl }}" alt="{{ $row['name'] }}" loading="lazy">
+                            </div>
                             <span>{{ $row['name'] }}</span>
                             <span class="profile-preview-card__edition">{{ $row['edition_label'] }}</span>
                             @if (!empty($row['subline']))
@@ -242,7 +241,10 @@
                     </article>
                 @else
                     <a href="{{ $row['href'] }}" class="profile-preview-card" data-preview-card>
-                        <img src="{{ asset(ltrim($row['thumbnail_url'] ?? $row['image_url'], '/')) }}" alt="{{ $row['name'] }}" loading="lazy">
+                        @php $thumbUrl = asset(ltrim($row['thumbnail_url'] ?? $row['image_url'], '/')); @endphp
+                        <div class="nft-collection-thumb" style="--thumb-bg-image: url('{{ $thumbUrl }}');">
+                            <img src="{{ $thumbUrl }}" alt="{{ $row['name'] }}" loading="lazy">
+                        </div>
                         <span>{{ $row['name'] }}</span>
                         <span class="profile-preview-card__edition">{{ $row['edition_label'] }}</span>
                         @if (!empty($row['subline']))

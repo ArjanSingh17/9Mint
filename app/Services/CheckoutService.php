@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\UnavailableCartItemsException;
 use App\Models\CartItem;
 use App\Models\Listing;
 use App\Models\Order;
@@ -13,6 +14,24 @@ use Illuminate\Support\Str;
 class CheckoutService
 {
     public function __construct(private PricingService $pricing) {}
+
+    public function removeUnavailableCartItems($user): int
+    {
+        $staleItemIds = CartItem::with('listing')
+            ->where('user_id', $user->id)
+            ->get()
+            ->filter(fn (CartItem $item) => ! $this->listingIsAvailableForUser($item->listing, $user->id))
+            ->pluck('id')
+            ->all();
+
+        if (empty($staleItemIds)) {
+            return 0;
+        }
+
+        return CartItem::where('user_id', $user->id)
+            ->whereIn('id', $staleItemIds)
+            ->delete();
+    }
 
     public function createOrderFromCart($user, string $payCurrency, ?string $checkoutToken = null): Order
     {
@@ -32,22 +51,26 @@ class CheckoutService
                 ->get();
 
             if ($listings->count() !== count($listingIds)) {
-                abort(422, 'One or more listings are no longer available');
+                throw new UnavailableCartItemsException(
+                    array_values(array_diff($listingIds, $listings->pluck('id')->all()))
+                );
             }
 
             $now = now();
             $reserveUntil = $now->copy()->addMinutes(10);
+            $unavailableListingIds = [];
 
             foreach ($listings as $listing) {
-                $isReservedByUser = $listing->status === 'reserved'
-                    && $listing->reserved_by_user_id === $user->id
-                    && $listing->reserved_until
-                    && $listing->reserved_until->isFuture();
-
-                if ($listing->status !== 'active' && ! $isReservedByUser) {
-                    abort(422, 'Listing is not available');
+                if (! $this->listingIsAvailableForUser($listing, $user->id)) {
+                    $unavailableListingIds[] = $listing->id;
                 }
+            }
 
+            if (! empty($unavailableListingIds)) {
+                throw new UnavailableCartItemsException($unavailableListingIds);
+            }
+
+            foreach ($listings as $listing) {
                 $listing->update([
                     'status' => 'reserved',
                     'reserved_until' => $reserveUntil,
@@ -98,5 +121,21 @@ class CheckoutService
 
             return $order->load('items');
         });
+    }
+
+    private function listingIsAvailableForUser(?Listing $listing, int $userId): bool
+    {
+        if (! $listing) {
+            return false;
+        }
+
+        if ($listing->status === 'active') {
+            return true;
+        }
+
+        return $listing->status === 'reserved'
+            && $listing->reserved_by_user_id === $userId
+            && $listing->reserved_until
+            && $listing->reserved_until->isFuture();
     }
 }

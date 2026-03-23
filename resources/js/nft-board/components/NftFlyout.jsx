@@ -34,7 +34,7 @@ export default function NftFlyout({
     const height = isOpen ? openH : cardH;
     const rotateDeg = isOpen ? 0 : (presetTiltDeg || 0);
 
-    const href = nft?.collection_url || '#';
+    const href = nft?.nft_url || nft?.collection_url || '#';
     const displayImage = (nft?.thumbnail_url || nft?.image_url || '').replace(/^\//, '');
 
     return createPortal(
@@ -63,7 +63,7 @@ export default function NftFlyout({
                 <a
                     href={href}
                     className="nft-board__flyout-image-link"
-                    aria-label={`View ${nft.name} collection`}
+                    aria-label={`View ${nft.name}`}
                 >
                     <img
                         className="nft-board__flyout-image"
