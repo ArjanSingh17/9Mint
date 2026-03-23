@@ -54,6 +54,8 @@ class User extends Authenticatable
         'search_public',
         'profile_comments_public',
         'profile_comments_visibility',
+        'google_id',
+        'receives_email_notifications',
 
     ];
 

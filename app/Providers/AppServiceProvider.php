@@ -10,6 +10,10 @@ use App\Services\Pricing\CurrencyCatalogInterface;
 use App\Services\Pricing\RateProviderInterface;
 use Illuminate\Validation\Rules\Password;
 
+// 1. ADDED THESE TWO LINES FOR THE OBSERVER
+use App\Models\UserNotification;
+use App\Observers\UserNotificationObserver;
+
 class AppServiceProvider extends ServiceProvider
 {
     /**
@@ -39,5 +43,8 @@ class AppServiceProvider extends ServiceProvider
             // In production, check if the password was in a data breach
             return app()->isProduction() ? $rule->uncompromised() : $rule;
         });
+
+        // 2. ADDED THIS SINGLE LINE AT THE END OF THE BOOT METHOD
+        UserNotification::observe(UserNotificationObserver::class);
     }
 }

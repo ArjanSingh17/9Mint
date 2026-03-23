@@ -296,4 +296,17 @@ class AuthController extends Controller
 
         return back()->with('status', 'Password updated successfully.');
     }
+
+
+public function updateEmailPreferences(\Illuminate\Http\Request $request)
+    {
+        $user = auth()->user();
+        
+        // Save the checkbox state (true if checked, false if unchecked)
+        $user->receives_email_notifications = $request->has('receives_email_notifications');
+        $user->save();
+
+        // I noticed your blade template uses 'status' for alerts, so this will trigger your green success banner!
+        return back()->with('status', 'Your email preferences have been updated!');
+    }
 }
