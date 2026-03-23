@@ -16,15 +16,15 @@
     .or-separator {
       width: 100%;
       text-align: center;
-      border-bottom: 1px solid #ddd;
+      border-bottom: 1px solid var(--border-soft);
       line-height: 0.1em;
       margin: 10px 0 20px;
-      color: #777;
+      color: var(--text-secondary);
       font-size: 0.8rem;
     }
     
     .or-separator span {
-      background: #fff;
+      background: var(--surface-panel);
       padding: 0 10px;
     }
 
@@ -34,17 +34,20 @@
       justify-content: center;
       width: 100%;
       padding: 10px;
-      border: 1px solid #ddd;
+      border: 1px solid var(--border-soft);
       border-radius: 5px;
-      background-color: white;
-      color: #555;
+      background: color-mix(in srgb, var(--surface-panel) 88%, var(--surface-input) 12%);
+      color: var(--text-main);
       text-decoration: none;
       font-weight: 500;
-      transition: background-color 0.2s;
+      box-shadow: var(--shadow-elevated);
+      transition: background-color 0.2s, border-color 0.2s, color 0.2s;
     }
 
     .google-auth-btn:hover {
-      background-color: #f9f9f9;
+      background: color-mix(in srgb, var(--surface-input) 82%, var(--surface-panel) 18%);
+      border-color: color-mix(in srgb, var(--link-hover) 40%, var(--border-soft) 60%);
+      color: var(--link-hover);
     }
 
     .google-auth-btn img {
