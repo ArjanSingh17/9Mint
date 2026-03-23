@@ -176,7 +176,7 @@ APP_URL=http://127.0.0.1:8000
 php artisan config:clear
 php artisan key:generate
 php artisan migrate
-php "dev tools/seed-collections-and-nfts.php"
+php dev-tools/seed-collections-and-nfts.php
 ```
 
 **Front-end deps (installs React 19, Vite, and other dependencies):**

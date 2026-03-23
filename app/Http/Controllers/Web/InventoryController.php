@@ -9,6 +9,7 @@ use App\Models\NftToken;
 use App\Models\OrderItem;
 use App\Models\SalesHistory;
 use App\Models\User;
+use App\Services\OwnershipService;
 use App\Services\Pricing\CurrencyCatalogInterface;
 use App\Services\ThumbnailService;
 use App\Services\WalletService;
@@ -115,21 +116,23 @@ class InventoryController extends Controller
         $profileUser = User::where('name', $username)->firstOrFail();
         $viewer = $request->user();
         $isOwnerInventory = $viewer && $viewer->id === $profileUser->id;
+        $ownership = app(OwnershipService::class);
 
-        if (! $isOwnerInventory && !($profileUser->nfts_public ?? false)) {
+        if (! $profileUser->canViewerSeeOwnedNfts($viewer)) {
             return view('inventory.private', [
                 'user' => $profileUser,
             ]);
         }
 
-        $tokens = NftToken::with(['nft', 'listing'])
-            ->where('owner_user_id', $profileUser->id)
+        $tokens = $ownership->ownedTokensQueryForUser($profileUser->id)
+            ->with(['nft', 'listing'])
             ->whereDoesntHave('listing', function ($q) {
                 $q->whereIn('status', ['active', 'reserved']);
             })
             ->get();
 
         $paidTokenIds = [];
+        $tokenLifecycleMap = [];
         $currencies = [];
         $currencyCatalog = app(CurrencyCatalogInterface::class);
         $walletService = app(WalletService::class);
@@ -166,6 +169,38 @@ class InventoryController extends Controller
                 ->unique()
                 ->values()
                 ->all();
+
+            $latestOrderItemsByToken = OrderItem::query()
+                ->with('order')
+                ->whereIn('token_id', $tokens->pluck('id'))
+                ->whereHas('order', function ($q) use ($profileUser) {
+                    $q->where('status', 'paid')
+                        ->where('user_id', $profileUser->id);
+                })
+                ->orderByDesc('id')
+                ->get()
+                ->groupBy('token_id')
+                ->map(fn ($rows) => $rows->first());
+
+            foreach ($latestOrderItemsByToken as $tokenId => $orderItem) {
+                $releaseAt = $orderItem->holdReleaseAt();
+                $isLocked = in_array($orderItem->lifecycle_status, [
+                    OrderItem::LIFECYCLE_HOLD_PENDING,
+                    OrderItem::LIFECYCLE_REFUND_REQUESTED,
+                    OrderItem::LIFECYCLE_REFUND_DENIED,
+                    OrderItem::LIFECYCLE_REFUND_APPROVED,
+                ], true) && (
+                    $orderItem->lifecycle_status === OrderItem::LIFECYCLE_REFUND_APPROVED
+                    || $orderItem->lifecycle_status === OrderItem::LIFECYCLE_REFUND_REQUESTED
+                    || ($releaseAt && $releaseAt->isFuture())
+                );
+
+                $tokenLifecycleMap[(int) $tokenId] = [
+                    'status' => $orderItem->lifecycle_status,
+                    'locked' => $isLocked,
+                    'release_at' => optional($releaseAt)->toIso8601String(),
+                ];
+            }
         }
 
         $inventoryTotals = array_fill_keys($currencies, 0.0);
@@ -255,14 +290,19 @@ class InventoryController extends Controller
             'inventoryValuationBase' => $baseCurrency,
             'inventoryRateMatrix' => $rateMatrix,
             'inventoryValuedTokenCount' => $valuedTokenCount,
+            'tokenLifecycleMap' => $tokenLifecycleMap,
         ]);
     }
 
     public function downloadOwnedTokenImage(Request $request, NftToken $token)
     {
         $user = $request->user();
-        if (! $user || (int) $token->owner_user_id !== (int) $user->id) {
+        if (! $user || ! app(OwnershipService::class)->userOwnsToken($user->id, $token->id)) {
             abort(403, 'You can only download images for tokens you own.');
+        }
+
+        if ($this->tokenIsHoldLocked($token, $user->id)) {
+            abort(403, 'This NFT is currently hold-locked and cannot be downloaded yet.');
         }
 
         $token->loadMissing(['nft.collection']);
@@ -328,29 +368,18 @@ class InventoryController extends Controller
 
     public function store(Request $request)
     {
+        $ownership = app(OwnershipService::class);
         $data = $request->validate([
             'token_id' => ['required', 'integer', 'exists:nft_tokens,id'],
             'ref_amount' => ['required', 'numeric', 'min:0'],
             'ref_currency' => ['required', 'string', 'max:10'],
         ]);
 
-        $token = NftToken::where('id', $data['token_id'])
-            ->where('owner_user_id', $request->user()->id)
-            ->firstOrFail();
+        $token = NftToken::findOrFail($data['token_id']);
+        abort_unless($ownership->userOwnsToken($request->user()->id, $token->id), 404);
 
-        $isPaid = OrderItem::where('token_id', $token->id)
-            ->whereHas('order', function ($q) use ($request) {
-                $q->where('status', 'paid')
-                    ->where('user_id', $request->user()->id);
-            })
-            ->exists();
-
-        $wasPreviouslyListedByUser = Listing::where('token_id', $token->id)
-            ->where('seller_user_id', $request->user()->id)
-            ->exists();
-
-        if (! $isPaid && ! $wasPreviouslyListedByUser) {
-            return back()->with('error', 'Only paid NFTs can be listed for resale unless they were previously listed by you.');
+        if ($this->tokenIsHoldLocked($token, $request->user()->id)) {
+            return back()->with('error', 'This NFT is currently hold-locked and cannot be listed yet.');
         }
 
         $existing = Listing::where('token_id', $token->id)
@@ -377,6 +406,7 @@ class InventoryController extends Controller
     public function destroy(Request $request, Listing $listing)
     {
         $user = $request->user();
+        $ownership = app(OwnershipService::class);
 
         if ($listing->seller_user_id !== $user->id) {
             return back()->with('error', 'You can only unlist your own listings.');
@@ -392,7 +422,7 @@ class InventoryController extends Controller
             'reserved_by_user_id' => null,
         ]);
 
-        if ($listing->token && $listing->token->owner_user_id === $user->id) {
+        if ($listing->token && $ownership->userOwnsToken($user->id, $listing->token->id)) {
             $listing->token->update(['status' => 'owned']);
         }
 
@@ -454,5 +484,35 @@ class InventoryController extends Controller
         }
 
         return pack('N', strlen($data)) . $type . $data . pack('N', $crc);
+    }
+
+    private function tokenIsHoldLocked(NftToken $token, int $userId): bool
+    {
+        $item = OrderItem::query()
+            ->with('order')
+            ->where('token_id', $token->id)
+            ->whereHas('order', function ($q) use ($userId) {
+                $q->where('status', 'paid')
+                    ->where('user_id', $userId);
+            })
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $item) {
+            return false;
+        }
+
+        $releaseAt = $item->holdReleaseAt();
+        if ($item->lifecycle_status === OrderItem::LIFECYCLE_REFUND_APPROVED) {
+            return true;
+        }
+        if ($item->lifecycle_status === OrderItem::LIFECYCLE_REFUND_REQUESTED) {
+            return true;
+        }
+
+        return in_array($item->lifecycle_status, [
+            OrderItem::LIFECYCLE_HOLD_PENDING,
+            OrderItem::LIFECYCLE_REFUND_DENIED,
+        ], true) && $releaseAt && $releaseAt->isFuture();
     }
 }

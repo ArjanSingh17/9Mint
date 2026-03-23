@@ -9,13 +9,28 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Permission\Traits\HasRoles;
+use App\Models\Friendship;
 
 class User extends Authenticatable
 {
+    public const ADMIN_VIEW_MODE_ADMIN = 'admin';
+    public const ADMIN_VIEW_MODE_CUSTOMER = 'customer';
+
+    public const NFTS_VISIBILITY_PUBLIC = 'public';
+    public const NFTS_VISIBILITY_FRIENDS = 'friends';
+    public const NFTS_VISIBILITY_PRIVATE = 'private';
+
+    public const PROFILE_COMMENTS_VISIBILITY_PUBLIC = 'public';
+    public const PROFILE_COMMENTS_VISIBILITY_FRIENDS = 'friends';
+    public const PROFILE_COMMENTS_VISIBILITY_DISABLED = 'disabled';
+
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
     use HasApiTokens;
+    use SoftDeletes;
     use HasRoles;
 
     /**
@@ -35,6 +50,12 @@ class User extends Authenticatable
         'description',
         'wallet_address',
         'nfts_public',
+        'nfts_visibility',
+        'search_public',
+        'profile_comments_public',
+        'profile_comments_visibility',
+        'google_id',
+        'receives_email_notifications',
 
     ];
 
@@ -59,7 +80,10 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'nfts_public' => 'boolean',
+            'search_public' => 'boolean',
+            'profile_comments_public' => 'boolean',
             'banned_at' => 'datetime',
+            'deleted_at' => 'datetime',
             'badges' => 'array',
         ];
     }
@@ -67,6 +91,44 @@ class User extends Authenticatable
     public function isSuperAdmin(): bool
     {
         return $this->name === '9Mint';
+    }
+
+    public function hasAdminRole(): bool
+    {
+        return $this->isSuperAdmin() || strtolower((string) $this->role) === self::ADMIN_VIEW_MODE_ADMIN;
+    }
+
+    public function adminViewMode(): string
+    {
+        if (! $this->hasAdminRole()) {
+            return self::ADMIN_VIEW_MODE_CUSTOMER;
+        }
+
+        $request = request();
+        $mode = self::ADMIN_VIEW_MODE_ADMIN;
+
+        if ($request && $request->hasSession()) {
+            $mode = strtolower(trim((string) $request->session()->get('admin_view_mode', self::ADMIN_VIEW_MODE_ADMIN)));
+        }
+
+        return in_array($mode, [self::ADMIN_VIEW_MODE_ADMIN, self::ADMIN_VIEW_MODE_CUSTOMER], true)
+            ? $mode
+            : self::ADMIN_VIEW_MODE_ADMIN;
+    }
+
+    public function isInAdminView(): bool
+    {
+        return $this->hasAdminRole() && $this->adminViewMode() === self::ADMIN_VIEW_MODE_ADMIN;
+    }
+
+    public function isInCustomerView(): bool
+    {
+        return $this->hasAdminRole() && $this->adminViewMode() === self::ADMIN_VIEW_MODE_CUSTOMER;
+    }
+
+    public function canAccessAdminFeatures(): bool
+    {
+        return $this->isInAdminView();
     }
 
     public function isBanned(): bool
@@ -155,6 +217,26 @@ class User extends Authenticatable
         return $this->hasMany(Wallet::class);
     }
 
+    public function sellerFeedbackReceived(): HasMany
+    {
+        return $this->hasMany(SellerProfileFeedback::class, 'seller_user_id');
+    }
+
+    public function sellerFeedbackAuthored(): HasMany
+    {
+        return $this->hasMany(SellerProfileFeedback::class, 'author_user_id');
+    }
+
+    public function chainAccount(): HasOne
+    {
+        return $this->hasOne(ChainAccount::class);
+    }
+
+    public function appNotifications(): HasMany
+    {
+        return $this->hasMany(UserNotification::class);
+    }
+
     public function conversations(): HasMany
 {
     return $this->hasMany(Conversation::class, 'sender_id')
@@ -175,7 +257,80 @@ class User extends Authenticatable
            public function getOtherUsers()
 {
     return User::where('id', '!=', auth()->id())
+        ->where(function ($query) {
+            $query->where('search_public', true)
+                ->orWhereNull('search_public');
+        })
         ->select('id', 'name', 'email') 
         ->get();
 }
+
+    public function friendshipStateWith(int $otherUserId): string
+    {
+        return Friendship::stateForViewer((int) $this->id, (int) $otherUserId);
+    }
+
+    public function nftsVisibility(): string
+    {
+        $value = strtolower(trim((string) ($this->nfts_visibility ?? '')));
+
+        if (in_array($value, [
+            self::NFTS_VISIBILITY_PUBLIC,
+            self::NFTS_VISIBILITY_FRIENDS,
+            self::NFTS_VISIBILITY_PRIVATE,
+        ], true)) {
+            return $value;
+        }
+
+        return (bool) ($this->nfts_public ?? false)
+            ? self::NFTS_VISIBILITY_PUBLIC
+            : self::NFTS_VISIBILITY_PRIVATE;
+    }
+
+    public function profileCommentsVisibility(): string
+    {
+        $value = strtolower(trim((string) ($this->profile_comments_visibility ?? '')));
+
+        if (in_array($value, [
+            self::PROFILE_COMMENTS_VISIBILITY_PUBLIC,
+            self::PROFILE_COMMENTS_VISIBILITY_FRIENDS,
+            self::PROFILE_COMMENTS_VISIBILITY_DISABLED,
+        ], true)) {
+            return $value;
+        }
+
+        return (bool) ($this->profile_comments_public ?? true)
+            ? self::PROFILE_COMMENTS_VISIBILITY_PUBLIC
+            : self::PROFILE_COMMENTS_VISIBILITY_DISABLED;
+    }
+
+    public function canViewerSeeOwnedNfts(?User $viewer): bool
+    {
+        if ($viewer && (int) $viewer->id === (int) $this->id) {
+            return true;
+        }
+
+        return match ($this->nftsVisibility()) {
+            self::NFTS_VISIBILITY_PUBLIC => true,
+            self::NFTS_VISIBILITY_FRIENDS => $viewer ? Friendship::areFriends((int) $viewer->id, (int) $this->id) : false,
+            default => false,
+        };
+    }
+
+    public function canViewerPostProfileComment(?User $viewer): bool
+    {
+        if (! $viewer) {
+            return false;
+        }
+
+        if ((int) $viewer->id === (int) $this->id) {
+            return $this->profileCommentsVisibility() !== self::PROFILE_COMMENTS_VISIBILITY_DISABLED;
+        }
+
+        return match ($this->profileCommentsVisibility()) {
+            self::PROFILE_COMMENTS_VISIBILITY_PUBLIC => true,
+            self::PROFILE_COMMENTS_VISIBILITY_FRIENDS => Friendship::areFriends((int) $viewer->id, (int) $this->id),
+            default => false,
+        };
+    }
 }

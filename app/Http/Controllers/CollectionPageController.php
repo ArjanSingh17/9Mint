@@ -13,7 +13,7 @@ class CollectionPageController extends Controller
         $collection = Collection::query()->where('slug', $slug)->firstOrFail();
         $viewer = auth()->user();
         $canManage = $viewer && (
-            $viewer->role === 'admin'
+            $viewer->canAccessAdminFeatures()
             || (int) $collection->submitted_by_user_id === (int) $viewer->id
             || (empty($collection->submitted_by_user_id) && !empty($collection->creator_name) && $collection->creator_name === $viewer->name)
         );

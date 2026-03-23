@@ -1,11 +1,11 @@
 export default function NftInfoPanel({ nft }) {
-    const currency = nft?.currency || 'GBP'; // default currency
-    const price = nft?.price;
+    const referenceCurrency = nft?.referenceCurrency || nft?.currency || 'GBP';
+    const referencePrice = nft?.referencePrice ?? nft?.price;
     const pricesByCurrency = nft?.pricesByCurrency || null;
-    const priceOrder = nft?.priceCurrencies || (pricesByCurrency ? Object.keys(pricesByCurrency) : []);
+    const priceOrder = nft?.priceCurrencies || [];
 
     // Price format
-    const formatMoney = (value, formatCurrency = currency) => {
+    const formatMoney = (value, formatCurrency = referenceCurrency) => {
         if (value === null || value === undefined) return '--';
         const normalized = typeof value === 'string'
             ? value.trim().replace(',', '.').replace(/[^0-9.\-]/g, '')
@@ -26,7 +26,7 @@ export default function NftInfoPanel({ nft }) {
         return `${amount.toFixed(decimals)} ${formatCurrency}`;
     };
 
-    const displayPrice = formatMoney(price);
+    const displayPrice = formatMoney(referencePrice, referenceCurrency);
     const stockText = (nft?.editions_remaining === null || nft?.editions_remaining === undefined)
         ? '--'
         : String(nft.editions_remaining);
@@ -46,6 +46,11 @@ export default function NftInfoPanel({ nft }) {
             </div>
 
             <div className="nft-board__info-mid">
+                <div className="nft-board__info-price-single" aria-label="Reference price">
+                    <span>Reference</span>
+                    <strong>{displayPrice}</strong>
+                </div>
+
                 {pricesByCurrency && priceOrder.length ? (
                     <div className="nft-board__info-price-sizes" aria-label="Prices by currency">
                         {priceOrder.map((cur) => (
@@ -55,12 +60,7 @@ export default function NftInfoPanel({ nft }) {
                             </div>
                         ))}
                     </div>
-                ) : (
-                    <div className="nft-board__info-price-single" aria-label="Price">
-                        <span>Price</span>
-                        <strong>{displayPrice}</strong>
-                    </div>
-                )}
+                ) : null}
             </div>
 
             <div className="nft-board__info-cta">

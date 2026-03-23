@@ -7,6 +7,7 @@ use App\Http\Requests\StoreNftRequest;
 use App\Models\Listing;
 use App\Models\Nft;
 use App\Models\NftToken;
+use App\Services\BlockchainLedgerService;
 use App\Services\ThumbnailService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -14,22 +15,11 @@ use Illuminate\Support\Str;
 
 class AdminNftController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created NFT in storage.
-     */
     public function store(StoreNftRequest $request)
     {
         $user = $request->user();
 
-        if (! $user || ! $user->hasRole('admin')) {
+        if (! $user || ! $user->canAccessAdminFeatures()) {
             abort(403, 'Forbidden');
         }
 
@@ -70,9 +60,11 @@ class AdminNftController extends Controller
                 $token = NftToken::create([
                     'nft_id' => $nft->id,
                     'serial_number' => $i,
-                    'owner_user_id' => null,
+                    'owner_user_id' => $user->id,
                     'status' => 'listed',
                 ]);
+
+                app(BlockchainLedgerService::class)->ensureChainTokenForToken($token);
 
                 $listing = Listing::create([
                     'token_id' => $token->id,
@@ -88,29 +80,5 @@ class AdminNftController extends Controller
         });
 
         return response()->json(['data' => $nft], 201);
-    }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
     }
 }

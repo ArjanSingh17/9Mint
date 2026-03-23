@@ -14,6 +14,9 @@
  * - characters-collection
  * - fish-collection
  * - faces-collection
+ * - fruitbeasts-collection
+ * - aifruits-collection
+ * - hamster-collection
  * - nfts belonging to those collections, matching your hard-coded views.
  */
 
@@ -60,6 +63,33 @@ $vlasUser = User::updateOrCreate(
             'label' => 'Trusted Seller',
             'description' => 'Recognized for consistent verified NFT sales and marketplace reliability.',
         ]],
+    ]
+);
+
+$specialUser = User::updateOrCreate(
+    ['name' => 'u_special_'],
+    [
+        'email' => null,
+        'password' => null,
+        'role' => 'user',
+    ]
+);
+
+$dariuszUser = User::updateOrCreate(
+    ['name' => 'Dariusz'],
+    [
+        'email' => null,
+        'password' => null,
+        'role' => 'user',
+    ]
+);
+
+$almartsUser = User::updateOrCreate(
+    ['name' => 'almarts27'],
+    [
+        'email' => null,
+        'password' => null,
+        'role' => 'user',
     ]
 );
 
@@ -110,6 +140,27 @@ $collections = [
         'cover_image_url' => '/images/nfts/faces/face1.png',
         'creator_name'    => 'Vlas',
     ],
+    'fruitbeasts-collection' => [
+        'name'                 => 'Fruit Beasts',
+        'description'          => 'Whimsical fruit-powered creatures created by u_special_.',
+        'cover_image_url'      => '/images/nfts/fruitbeasts/Berrysnout.jpg',
+        'creator_name'         => 'u_special_',
+        'submitted_by_user_id' => $specialUser->id,
+    ],
+    'aifruits-collection' => [
+        'name'                 => 'AI Fruits',
+        'description'          => 'Animated AI fruit characters created by Dariusz.',
+        'cover_image_url'      => '/images/nfts/aifruits/ai-fruit-apple.gif',
+        'creator_name'         => 'Dariusz',
+        'submitted_by_user_id' => $dariuszUser->id,
+    ],
+    'hamster-collection' => [
+        'name'                 => 'Hamster Collection',
+        'description'          => 'One-of-one hamster NFTs created by almarts27.',
+        'cover_image_url'      => '/images/nfts/hamster/gem-hamster.jpg',
+        'creator_name'         => 'almarts27',
+        'submitted_by_user_id' => $almartsUser->id,
+    ],
 ];
 
 foreach ($collections as $slug => $data) {
@@ -125,26 +176,82 @@ $geotennis = Collection::where('slug', 'geotennis-collection')->first();
 $characters = Collection::where('slug', 'characters-collection')->first();
 $fish = Collection::where('slug', 'fish-collection')->first();
 $faces = Collection::where('slug', 'faces-collection')->first();
+$fruitbeasts = Collection::where('slug', 'fruitbeasts-collection')->first();
+$aifruits = Collection::where('slug', 'aifruits-collection')->first();
+$hamster = Collection::where('slug', 'hamster-collection')->first();
 
-if (!$glossy || !$superhero || !$geotennis || !$characters || !$fish || !$faces) {
+if (!$glossy || !$superhero || !$geotennis || !$characters || !$fish || !$faces || !$fruitbeasts || !$aifruits || !$hamster) {
     echo "Error: collections not found after seeding. Aborting NFT creation.\n";
     exit(1);
 }
 
 // Common defaults
-$defaultCurrency = 'GBP';
-$editionsTotal   = 5;
+$editionsTotal = 5;
 
-/**
- * Generate deterministic per-NFT reference price in GBP.
- * This keeps local/dev data stable across runs while ensuring prices differ per NFT.
- */
-function refPriceGbp(string $slug): float
-{
-    $seed = abs(crc32($slug));
-    // Base between 18.00 and 58.00 (GBP)
-    $base = 18 + (($seed % 4000) / 100);
-    return round($base, 2);
+$collectionPricing = [
+    'glossy-collection' => ['ref_amount' => 75.00, 'ref_currency' => 'GBP'],
+    'superhero-collection' => ['ref_amount' => 100.00, 'ref_currency' => 'USD'],
+    'geotennis-collection' => ['ref_amount' => 90.00, 'ref_currency' => 'EUR'],
+    'characters-collection' => ['ref_amount' => 0.03, 'ref_currency' => 'ETH'],
+    'fish-collection' => ['ref_amount' => 0.002, 'ref_currency' => 'BTC'],
+    'faces-collection' => ['ref_amount' => 120.00, 'ref_currency' => 'GBP'],
+    'fruitbeasts-collection' => ['ref_amount' => 85.00, 'ref_currency' => 'USD'],
+    'aifruits-collection' => ['ref_amount' => 95.00, 'ref_currency' => 'EUR'],
+    'hamster-collection' => ['ref_amount' => 65.00, 'ref_currency' => 'GBP'],
+];
+
+function seedCollectionListings(
+    Collection $collection,
+    array $nfts,
+    array $pricing,
+    int $editionsTotal,
+    int $sellerUserId,
+    User $owner
+): void {
+    foreach ($nfts as $data) {
+        $nft = Nft::updateOrCreate(
+            ['slug' => $data['slug']],
+            [
+                'collection_id' => $collection->id,
+                'name' => $data['name'],
+                'description' => $data['description'],
+                'image_url' => $data['image_url'],
+                'primary_ref_amount' => $pricing['ref_amount'],
+                'primary_ref_currency' => $pricing['ref_currency'],
+                'submitted_by_user_id' => $owner->id,
+                'editions_total' => $editionsTotal,
+                'editions_remaining' => $editionsTotal,
+                'is_active' => true,
+            ]
+        );
+
+        NftToken::where('nft_id', $nft->id)
+            ->where('serial_number', '>', $editionsTotal)
+            ->delete();
+
+        for ($i = 1; $i <= $editionsTotal; $i++) {
+            $token = NftToken::updateOrCreate(
+                [
+                    'nft_id' => $nft->id,
+                    'serial_number' => $i,
+                ],
+                [
+                    'owner_user_id' => $owner->id,
+                    'status' => 'listed',
+                ]
+            );
+
+            Listing::updateOrCreate(
+                ['token_id' => $token->id],
+                [
+                    'seller_user_id' => $sellerUserId,
+                    'status' => 'active',
+                    'ref_amount' => $pricing['ref_amount'],
+                    'ref_currency' => $pricing['ref_currency'],
+                ]
+            );
+        }
+    }
 }
 
 // --- Glossy NFTs ---
@@ -193,39 +300,14 @@ $glossyNfts = [
     ],
 ];
 
-foreach ($glossyNfts as $data) {
-    $refPrice = refPriceGbp($data['slug']);
-    $nft = Nft::updateOrCreate(
-        ['slug' => $data['slug']],
-        [
-            'collection_id'      => $glossy->id,
-            'name'               => $data['name'],
-            'description'        => $data['description'],
-            'image_url'          => $data['image_url'],
-            'editions_total'     => $editionsTotal,
-            'editions_remaining' => $editionsTotal,
-            'is_active'          => true,
-        ]
-    );
-
-    $existingTokens = NftToken::where('nft_id', $nft->id)->count();
-    for ($i = $existingTokens + 1; $i <= $editionsTotal; $i++) {
-        $token = NftToken::create([
-            'nft_id' => $nft->id,
-            'serial_number' => $i,
-            'owner_user_id' => $vlasUser->id,
-            'status' => 'listed',
-        ]);
-
-        Listing::create([
-            'token_id' => $token->id,
-            'seller_user_id' => $sellerUserId,
-            'status' => 'active',
-            'ref_amount' => $refPrice,
-            'ref_currency' => $defaultCurrency,
-        ]);
-    }
-}
+seedCollectionListings(
+    $glossy,
+    $glossyNfts,
+    $collectionPricing['glossy-collection'],
+    25,
+    $sellerUserId,
+    $vlasUser
+);
 
 // --- Superhero NFTs ---
 $superheroNfts = [
@@ -279,39 +361,14 @@ $superheroNfts = [
     ],
 ];
 
-foreach ($superheroNfts as $data) {
-    $refPrice = refPriceGbp($data['slug']);
-    $nft = Nft::updateOrCreate(
-        ['slug' => $data['slug']],
-        [
-            'collection_id'      => $superhero->id,
-            'name'               => $data['name'],
-            'description'        => $data['description'],
-            'image_url'          => $data['image_url'],
-            'editions_total'     => $editionsTotal,
-            'editions_remaining' => $editionsTotal,
-            'is_active'          => true,
-        ]
-    );
-
-    $existingTokens = NftToken::where('nft_id', $nft->id)->count();
-    for ($i = $existingTokens + 1; $i <= $editionsTotal; $i++) {
-        $token = NftToken::create([
-            'nft_id' => $nft->id,
-            'serial_number' => $i,
-            'owner_user_id' => $vlasUser->id,
-            'status' => 'listed',
-        ]);
-
-        Listing::create([
-            'token_id' => $token->id,
-            'seller_user_id' => $sellerUserId,
-            'status' => 'active',
-            'ref_amount' => $refPrice,
-            'ref_currency' => $defaultCurrency,
-        ]);
-    }
-}
+seedCollectionListings(
+    $superhero,
+    $superheroNfts,
+    $collectionPricing['superhero-collection'],
+    $editionsTotal,
+    $sellerUserId,
+    $vlasUser
+);
 
 // --- Geo Tennis NFTs ---
 $geotennisNfts = [
@@ -359,39 +416,14 @@ $geotennisNfts = [
     ],
 ];
 
-foreach ($geotennisNfts as $data) {
-    $refPrice = refPriceGbp($data['slug']);
-    $nft = Nft::updateOrCreate(
-        ['slug' => $data['slug']],
-        [
-            'collection_id'      => $geotennis->id,
-            'name'               => $data['name'],
-            'description'        => $data['description'],
-            'image_url'          => $data['image_url'],
-            'editions_total'     => $editionsTotal,
-            'editions_remaining' => $editionsTotal,
-            'is_active'          => true,
-        ]
-    );
-
-    $existingTokens = NftToken::where('nft_id', $nft->id)->count();
-    for ($i = $existingTokens + 1; $i <= $editionsTotal; $i++) {
-        $token = NftToken::create([
-            'nft_id' => $nft->id,
-            'serial_number' => $i,
-            'owner_user_id' => $vlasUser->id,
-            'status' => 'listed',
-        ]);
-
-        Listing::create([
-            'token_id' => $token->id,
-            'seller_user_id' => $sellerUserId,
-            'status' => 'active',
-            'ref_amount' => $refPrice,
-            'ref_currency' => $defaultCurrency,
-        ]);
-    }
-}
+seedCollectionListings(
+    $geotennis,
+    $geotennisNfts,
+    $collectionPricing['geotennis-collection'],
+    $editionsTotal,
+    $sellerUserId,
+    $vlasUser
+);
 
 // --- Characters NFTs ---
 $charactersNfts = [
@@ -439,39 +471,14 @@ $charactersNfts = [
     ],
 ];
 
-foreach ($charactersNfts as $data) {
-    $refPrice = refPriceGbp($data['slug']);
-    $nft = Nft::updateOrCreate(
-        ['slug' => $data['slug']],
-        [
-            'collection_id'      => $characters->id,
-            'name'               => $data['name'],
-            'description'        => $data['description'],
-            'image_url'          => $data['image_url'],
-            'editions_total'     => $editionsTotal,
-            'editions_remaining' => $editionsTotal,
-            'is_active'          => true,
-        ]
-    );
-
-    $existingTokens = NftToken::where('nft_id', $nft->id)->count();
-    for ($i = $existingTokens + 1; $i <= $editionsTotal; $i++) {
-        $token = NftToken::create([
-            'nft_id' => $nft->id,
-            'serial_number' => $i,
-            'owner_user_id' => $vlasUser->id,
-            'status' => 'listed',
-        ]);
-
-        Listing::create([
-            'token_id' => $token->id,
-            'seller_user_id' => $sellerUserId,
-            'status' => 'active',
-            'ref_amount' => $refPrice,
-            'ref_currency' => $defaultCurrency,
-        ]);
-    }
-}
+seedCollectionListings(
+    $characters,
+    $charactersNfts,
+    $collectionPricing['characters-collection'],
+    1,
+    $sellerUserId,
+    $vlasUser
+);
 
 // --- Fish NFTs ---
 $fishNfts = [
@@ -484,39 +491,14 @@ $fishNfts = [
     ['slug' => 'fish-7', 'name' => 'Crypto Puffer', 'description' => 'A heavily scaled composition featuring a strikingly realistic human eye with long lashes.', 'image_url' => '/images/nfts/fish/fish7.png'],
 ];
 
-foreach ($fishNfts as $data) {
-    $refPrice = refPriceGbp($data['slug']);
-    $nft = Nft::updateOrCreate(
-        ['slug' => $data['slug']],
-        [
-            'collection_id'      => $fish->id,
-            'name'               => $data['name'],
-            'description'        => $data['description'],
-            'image_url'          => $data['image_url'],
-            'editions_total'     => $editionsTotal,
-            'editions_remaining' => $editionsTotal,
-            'is_active'          => true,
-        ]
-    );
-
-    $existingTokens = NftToken::where('nft_id', $nft->id)->count();
-    for ($i = $existingTokens + 1; $i <= $editionsTotal; $i++) {
-        $token = NftToken::create([
-            'nft_id' => $nft->id,
-            'serial_number' => $i,
-            'owner_user_id' => $vlasUser->id,
-            'status' => 'listed',
-        ]);
-
-        Listing::create([
-            'token_id' => $token->id,
-            'seller_user_id' => $sellerUserId,
-            'status' => 'active',
-            'ref_amount' => $refPrice,
-            'ref_currency' => $defaultCurrency,
-        ]);
-    }
-}
+seedCollectionListings(
+    $fish,
+    $fishNfts,
+    $collectionPricing['fish-collection'],
+    $editionsTotal,
+    $sellerUserId,
+    $vlasUser
+);
 
 // --- Faces NFTs ---
 $facesNfts = [
@@ -529,38 +511,196 @@ $facesNfts = [
     ['slug' => 'face-7', 'name' => 'face7', 'description' => 'A hazy, deep blue portrait featuring roughly sketched eyebrows and a gaping mouth.', 'image_url' => '/images/nfts/faces/face7.png'],
 ];
 
-foreach ($facesNfts as $data) {
-    $refPrice = refPriceGbp($data['slug']);
-    $nft = Nft::updateOrCreate(
-        ['slug' => $data['slug']],
-        [
-            'collection_id'      => $faces->id,
-            'name'               => $data['name'],
-            'description'        => $data['description'],
-            'image_url'          => $data['image_url'],
-            'editions_total'     => $editionsTotal,
-            'editions_remaining' => $editionsTotal,
-            'is_active'          => true,
-        ]
-    );
+seedCollectionListings(
+    $faces,
+    $facesNfts,
+    $collectionPricing['faces-collection'],
+    $editionsTotal,
+    $sellerUserId,
+    $vlasUser
+);
 
-    $existingTokens = NftToken::where('nft_id', $nft->id)->count();
-    for ($i = $existingTokens + 1; $i <= $editionsTotal; $i++) {
-        $token = NftToken::create([
-            'nft_id' => $nft->id,
-            'serial_number' => $i,
-            'owner_user_id' => $vlasUser->id,
-            'status' => 'listed',
-        ]);
+// --- Fruit Beasts NFTs ---
+$fruitbeastsNfts = [
+    [
+        'slug' => 'berrysnout',
+        'name' => 'Berrysnout',
+        'description' => 'A jammy snouted beast bursting with berry-fuelled energy.',
+        'image_url' => '/images/nfts/fruitbeasts/Berrysnout.jpg',
+    ],
+    [
+        'slug' => 'citribbit',
+        'name' => 'Citribbit',
+        'description' => 'A zesty hopper with citrus skin and a mischievous grin.',
+        'image_url' => '/images/nfts/fruitbeasts/Citribbit.jpg',
+    ],
+    [
+        'slug' => 'jamhound',
+        'name' => 'Jamhound',
+        'description' => 'A sticky-sweet guardian hound with a fearless fruit-core bark.',
+        'image_url' => '/images/nfts/fruitbeasts/Jamhound.jpg',
+    ],
+    [
+        'slug' => 'lemonjaw',
+        'name' => 'Lemonjaw',
+        'description' => 'A sharp-toothed citrus creature with a bright sour attitude.',
+        'image_url' => '/images/nfts/fruitbeasts/Lemonjaw.jpg',
+    ],
+    [
+        'slug' => 'lemoo',
+        'name' => 'Lemoo',
+        'description' => 'A mellow orchard beast blending lemon charm with barnyard swagger.',
+        'image_url' => '/images/nfts/fruitbeasts/Lemoo.jpg',
+    ],
+    [
+        'slug' => 'pipsqueak',
+        'name' => 'Pipsqueak',
+        'description' => 'A tiny fruit beast with oversized personality and crunchy bite.',
+        'image_url' => '/images/nfts/fruitbeasts/Pipsqueak.jpg',
+    ],
+    [
+        'slug' => 'trotberry',
+        'name' => 'Trotberry',
+        'description' => 'A hoofed berry creature sprinting through the grove in vivid color.',
+        'image_url' => '/images/nfts/fruitbeasts/Trotberry.jpg',
+    ],
+];
 
-        Listing::create([
-            'token_id' => $token->id,
-            'seller_user_id' => $sellerUserId,
-            'status' => 'active',
-            'ref_amount' => $refPrice,
-            'ref_currency' => $defaultCurrency,
-        ]);
-    }
-}
+seedCollectionListings(
+    $fruitbeasts,
+    $fruitbeastsNfts,
+    $collectionPricing['fruitbeasts-collection'],
+    10,
+    $specialUser->id,
+    $specialUser
+);
+
+// --- AI Fruits NFTs ---
+$aifruitsNfts = [
+    [
+        'slug' => 'ai-fruit-apple',
+        'name' => 'AI Fruit Apple',
+        'description' => 'A looping animated apple character with glossy AI-generated charm.',
+        'image_url' => '/images/nfts/aifruits/ai-fruit-apple.gif',
+    ],
+    [
+        'slug' => 'ai-fruit-banana',
+        'name' => 'AI Fruit Banana',
+        'description' => 'A playful animated banana brought to life with vibrant AI styling.',
+        'image_url' => '/images/nfts/aifruits/ai-fruit-banana.gif',
+    ],
+    [
+        'slug' => 'ai-fruit-kiwi',
+        'name' => 'AI Fruit Kiwi',
+        'description' => 'A fuzzy kiwi icon transformed into a lively animated collectible.',
+        'image_url' => '/images/nfts/aifruits/ai-fruit-kiwi.gif',
+    ],
+    [
+        'slug' => 'ai-fruit-pear',
+        'name' => 'AI Fruit Pear',
+        'description' => 'A smooth animated pear with a bright, synthetic personality.',
+        'image_url' => '/images/nfts/aifruits/ai-fruit-pear.gif',
+    ],
+    [
+        'slug' => 'ai-fruit-pineapple',
+        'name' => 'AI Fruit Pineapple',
+        'description' => 'A tropical pineapple character pulsing with playful motion.',
+        'image_url' => '/images/nfts/aifruits/ai-fruit-pineapple.gif',
+    ],
+    [
+        'slug' => 'ai-fruit-raspberry',
+        'name' => 'AI Fruit Raspberry',
+        'description' => 'A vivid raspberry animation with a candy-bright digital finish.',
+        'image_url' => '/images/nfts/aifruits/ai-fruit-raspberry.gif',
+    ],
+    [
+        'slug' => 'ai-fruit-watermelon',
+        'name' => 'AI Fruit Watermelon',
+        'description' => 'A juicy animated watermelon collectible with bold looping motion.',
+        'image_url' => '/images/nfts/aifruits/ai-fruit-watermelon.gif',
+    ],
+];
+
+seedCollectionListings(
+    $aifruits,
+    $aifruitsNfts,
+    $collectionPricing['aifruits-collection'],
+    $editionsTotal,
+    $dariuszUser->id,
+    $dariuszUser
+);
+
+// --- Hamster NFTs ---
+$hamsterNfts = [
+    [
+        'slug' => 'gem-hamster',
+        'name' => 'Gem Hamster',
+        'description' => 'A sparkling one-of-one hamster with gem-like attitude.',
+        'image_url' => '/images/nfts/hamster/gem-hamster.jpg',
+    ],
+    [
+        'slug' => 'goofy-hamster',
+        'name' => 'Goofy Hamster',
+        'description' => 'A one-of-one hamster caught in peak goofy form.',
+        'image_url' => '/images/nfts/hamster/goofy-hamster.jpg',
+    ],
+    [
+        'slug' => 'happy-hamster',
+        'name' => 'Happy Hamster',
+        'description' => 'A one-of-one hamster radiating cheerful energy.',
+        'image_url' => '/images/nfts/hamster/happy-hamster.jpg',
+    ],
+    [
+        'slug' => 'hehe-hamster',
+        'name' => 'Hehe Hamster',
+        'description' => 'A one-of-one hamster with a mischievous little grin.',
+        'image_url' => '/images/nfts/hamster/hehe-hasmter.jpg',
+    ],
+    [
+        'slug' => 'hi-hamster',
+        'name' => 'Hi Hamster',
+        'description' => 'A one-of-one hamster frozen mid-greeting.',
+        'image_url' => '/images/nfts/hamster/hi-hamster.jpg',
+    ],
+    [
+        'slug' => 'homeless-hamster',
+        'name' => 'Homeless Hamster',
+        'description' => 'A one-of-one hamster portrait with rough-around-the-edges charm.',
+        'image_url' => '/images/nfts/hamster/homeless-hamster.jpg',
+    ],
+    [
+        'slug' => 'inlove-hamster',
+        'name' => 'In Love Hamster',
+        'description' => 'A one-of-one hamster wearing its heart on its sleeve.',
+        'image_url' => '/images/nfts/hamster/inlove-hamster.jpg',
+    ],
+    [
+        'slug' => 'just-a-girl-hamster',
+        'name' => 'Just A Girl Hamster',
+        'description' => 'A one-of-one hamster with pure main-character energy.',
+        'image_url' => '/images/nfts/hamster/just-a-girl-hamster.jpg',
+    ],
+    [
+        'slug' => 'silly-hamster',
+        'name' => 'Silly Hamster',
+        'description' => 'A one-of-one hamster leaning all the way into silliness.',
+        'image_url' => '/images/nfts/hamster/silly-hamster.jpg',
+    ],
+    [
+        'slug' => 'uhm-hamster',
+        'name' => 'Uhm Hamster',
+        'description' => 'A one-of-one hamster paused in a perfect awkward moment.',
+        'image_url' => '/images/nfts/hamster/uhm-hamster.jpg',
+    ],
+];
+
+seedCollectionListings(
+    $hamster,
+    $hamsterNfts,
+    $collectionPricing['hamster-collection'],
+    1,
+    $almartsUser->id,
+    $almartsUser
+);
 
 echo "Done.\n";

@@ -2,8 +2,8 @@ import { useRef, memo } from 'react';
 
 const NftCard = memo(function NftCard({ nft, onHoverStart, onHoverEnd }) {
     const cardRef = useRef(null);
-    const href = nft?.collection_url || '#';
-    const isLink = Boolean(nft?.collection_url);
+    const href = nft?.nft_url || nft?.collection_url || '#';
+    const isLink = Boolean(nft?.nft_url || nft?.collection_url);
     const displayImage = (nft?.thumbnail_url || nft?.image_url || '').replace(/^\//, '');
 
     const handleEnter = () => onHoverStart?.(nft, cardRef.current);
@@ -14,7 +14,7 @@ const NftCard = memo(function NftCard({ nft, onHoverStart, onHoverEnd }) {
             ref={cardRef}
             className="nft-board__card"
             href={href}
-            aria-label={isLink ? `View ${nft.name} collection` : nft.name}
+            aria-label={isLink ? `View ${nft.name}` : nft.name}
             onMouseEnter={handleEnter}
             onMouseLeave={handleLeave}
             onFocus={handleEnter}

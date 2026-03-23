@@ -198,7 +198,7 @@ public function updatedLoadedMessages()
     
     $ticket = $this->selectedConversation->ticket;
     
-    $isAdmin = auth()->user()->role === 'admin';
+    $isAdmin = auth()->user()->canAccessAdminFeatures();
     $isTicketOwner = $ticket && $ticket->user_id === auth()->id();
     
     if (!$isAdmin && !$isTicketOwner) {
@@ -244,7 +244,7 @@ public function getUserNameById(int $id)
                        <div class="py-2 px-3 flex items-center relative chat-main-header">
                             <div class="flex items-center">
                                 <div>
-                                    @if(auth()->user()->role === 'admin')
+                                    @if(auth()->user()->canAccessAdminFeatures())
                    <div class="profile-show-avatar">
     @php
         $otherUser = $selectedConversation->sender;
@@ -262,7 +262,7 @@ public function getUserNameById(int $id)
                             </div>
                                 <div class="ml-4">
                                     <p class="text-xs mt-1 pb-2.5 chat-contact-name">
-                                         @if(auth()->user()->role === 'admin')
+                                         @if(auth()->user()->canAccessAdminFeatures())
                                         {{$this->getUserNameById($this->selectedConversation->sender_id)}}
                                         @else 
                                         Administrator
@@ -325,7 +325,7 @@ public function getUserNameById(int $id)
                 <div class="flex mb-2">
                     <div class="rounded py-2 px-3 max-w-[45%] break-words chat-bubble-in">
                         <p class="text-sm bubble-sender-name">
-                           @if(auth()->user()->role === 'admin')
+                           @if(auth()->user()->canAccessAdminFeatures())
                              {{$this->getUserNameById($this->selectedConversation->sender_id)}}
                             @else 
                             Administrator

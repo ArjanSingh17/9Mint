@@ -37,6 +37,17 @@
     <div class="checkoutContainer {{ $order ? 'has-expiry-banner' : '' }}">
       <h1>Checkout</h1>
 
+      @if ($errors->any())
+        <div class="checkout-errors" role="alert" aria-live="polite">
+          <strong>Please correct the highlighted checkout details.</strong>
+          <ul>
+            @foreach ($errors->all() as $error)
+              <li>{{ $error }}</li>
+            @endforeach
+          </ul>
+        </div>
+      @endif
+
       {{-- Success --}}
       @if(session('status'))
         <div style="background: #4CAF50; color: white; padding: 15px; margin: 20px auto; max-width: 800px; border-radius: 8px; text-align: center;">
@@ -67,11 +78,12 @@
           {{-- Shipping --}}
           <section class="checkoutSection">
             <h2>Shipping Information</h2>
+            <p class="checkout-help-text">Use real-looking details. Names, addresses, and payment fields are now validated more strictly.</p>
             <div style="display: flex; flex-direction: column; gap: 15px;">
-              <input type="text" name="full_name" placeholder="Full Name" required />
-              <input type="text" name="address" placeholder="Address" required />
-              <input type="text" name="city" placeholder="City" required />
-              <input type="text" name="postal_code" placeholder="Postal Code" required />
+              <input type="text" name="full_name" placeholder="Full Name" value="{{ old('full_name') }}" autocomplete="name" minlength="5" maxlength="120" pattern="^(?=.{5,120}$)[A-Za-z][A-Za-z'.-]+(?:\s+[A-Za-z][A-Za-z'.-]+)+$" title="Enter your first and last name using letters only." required />
+              <input type="text" name="address" placeholder="Address" value="{{ old('address') }}" autocomplete="street-address" minlength="8" maxlength="255" pattern="^(?=.{8,255}$)(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9][A-Za-z0-9\s,.'/#-]+$" title="Enter a street address with both letters and numbers." required />
+              <input type="text" name="city" placeholder="City" value="{{ old('city') }}" autocomplete="address-level2" minlength="2" maxlength="80" pattern="^(?=.{2,80}$)[A-Za-z][A-Za-z\s'.-]*$" title="City should only contain letters, spaces, hyphens, apostrophes, or periods." required />
+              <input type="text" name="postal_code" placeholder="Postal Code" value="{{ old('postal_code') }}" autocomplete="postal-code" minlength="3" maxlength="12" pattern="^(?=.{3,12}$)[A-Za-z0-9][A-Za-z0-9\s-]*$" title="Use letters, numbers, spaces, or hyphens only." required />
             </div>
           </section>
 
@@ -139,17 +151,17 @@
             <h2>Payment Method</h2>
             <div class="payment-methods">
               <label class="payment-option">
-                <input type="radio" name="provider" value="mock_bank" required>
+                <input type="radio" name="provider" value="mock_bank" {{ old('provider') === 'mock_bank' ? 'checked' : '' }} required>
                 <span class="payment-option__title">Bank Transfer</span>
-                <span class="payment-option__desc">Pay directly from your bank account.</span>
+                <span class="payment-option__desc">Simulate a bank transfer through the banking subsystem.</span>
               </label>
               <label class="payment-option">
-                <input type="radio" name="provider" value="mock_crypto" required>
+                <input type="radio" name="provider" value="mock_crypto" {{ old('provider') === 'mock_crypto' ? 'checked' : '' }} required>
                 <span class="payment-option__title">Crypto Wallet</span>
-                <span class="payment-option__desc">Pay with a crypto wallet address.</span>
+                <span class="payment-option__desc">Simulate a crypto payment using wallet details.</span>
               </label>
               <label class="payment-option">
-                <input type="radio" name="provider" value="mock_wallet" required>
+                <input type="radio" name="provider" value="mock_wallet" {{ old('provider') === 'mock_wallet' ? 'checked' : '' }} required>
                 <span class="payment-option__title">9Mint Wallet</span>
                 <span class="payment-option__desc">Pay using your 9Mint wallet balance.</span>
               </label>
@@ -157,22 +169,22 @@
 
             <div class="payment-details is-hidden" data-provider="mock_bank">
               <h3>Bank details</h3>
-              <p class="payment-instructions">Use the account details below to complete your transfer.</p>
+              <p class="payment-instructions">Enter the mock bank transfer details that should be recorded for this payment.</p>
               <div class="payment-fields">
-                <input type="text" name="bank_account_name" placeholder="Account name (e.g. 9Mint Ltd)" required>
-                <input type="text" name="bank_sort_code" placeholder="Sort code (e.g. 12-34-56)" required>
-                <input type="text" name="bank_account_number" placeholder="Account number (e.g. 12345678)" required>
-                <input type="text" name="bank_reference" placeholder="Payment reference (Order #{{ $paymentReferenceId }})" required>
+                <input type="text" name="bank_account_name" placeholder="Account name (e.g. Alex Smith)" value="{{ old('bank_account_name') }}" autocomplete="name" minlength="3" maxlength="120" pattern="^(?=.{3,120}$)[A-Za-z0-9][A-Za-z0-9\s&amp;.'-]*$" title="Use a valid personal or business account name." required>
+                <input type="text" name="bank_sort_code" placeholder="Sort code (e.g. 12-34-56)" value="{{ old('bank_sort_code') }}" inputmode="numeric" maxlength="8" pattern="^\d{2}-\d{2}-\d{2}$" title="Sort code must match 12-34-56." required>
+                <input type="text" name="bank_account_number" placeholder="Account number (e.g. 12345678)" value="{{ old('bank_account_number') }}" inputmode="numeric" maxlength="8" pattern="^\d{8}$" title="Account number must be exactly 8 digits." required>
+                <input type="text" name="bank_reference" placeholder="Payment reference (Order #{{ $paymentReferenceId }})" value="{{ old('bank_reference') }}" minlength="4" maxlength="40" pattern="^(?=.{4,40}$)[A-Za-z0-9][A-Za-z0-9\s/#-]*$" title="Reference can use letters, numbers, spaces, hyphens, slashes, or #." required>
               </div>
             </div>
 
             <div class="payment-details is-hidden" data-provider="mock_crypto">
               <h3>Wallet details</h3>
-              <p class="payment-instructions">Send the exact amount to the wallet address shown.</p>
+              <p class="payment-instructions">Enter the payer wallet details for this mock crypto payment.</p>
               <div class="payment-fields">
-                <input type="text" name="wallet_address" placeholder="Wallet address (e.g. 0x...)" required>
-                <input type="text" name="wallet_tag" placeholder="Memo / Tag" required>
-                <input type="text" name="wallet_network" value="{{ $walletNetworkValue }}" readonly required>
+                <input type="text" name="wallet_address" placeholder="Wallet address (e.g. 0x...)" value="{{ old('wallet_address') }}" autocomplete="off" minlength="24" maxlength="128" pattern="^(0x[a-fA-F0-9]{40}|[A-Za-z0-9]{24,128})$" title="Use a valid wallet address." required>
+                <input type="text" name="wallet_tag" placeholder="Memo / Tag" value="{{ old('wallet_tag') }}" autocomplete="off" minlength="3" maxlength="50" pattern="^(?=.{3,50}$)[A-Za-z0-9][A-Za-z0-9._-]*$" title="Memo / Tag can use letters, numbers, dots, hyphens, or underscores." required>
+                <input type="text" name="wallet_network" value="{{ old('wallet_network', $walletNetworkValue) }}" readonly pattern="^[A-Z0-9_-]{2,20}$" title="Wallet network must be a valid code." required>
               </div>
             </div>
 
@@ -185,7 +197,7 @@
                   Wallet currency
                   <select name="wallet_currency" data-wallet-currency-select required>
                     @foreach ($walletBalances as $balance)
-                      <option value="{{ $balance->currency }}" data-balance="{{ $balance->balance ?? 0 }}">
+                      <option value="{{ $balance->currency }}" data-balance="{{ $balance->balance ?? 0 }}" {{ old('wallet_currency') === $balance->currency ? 'selected' : '' }}>
                         {{ $balance->currency }}
                       </option>
                     @endforeach

@@ -13,7 +13,9 @@ class ProductsController extends Controller
             $q->marketVisible();
         })
         ->with(['nfts' => function ($q) {
-            $q->marketVisible()->orderBy('id');
+            $q->marketVisible()
+                ->withAvg('reviews', 'rating')
+                ->orderBy('id');
         }])
         ->get();
 

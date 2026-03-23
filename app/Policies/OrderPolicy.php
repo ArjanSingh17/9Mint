@@ -22,7 +22,7 @@ public function view(User $user, Order $order): bool
 
     // 2. ALLOWED: Check for Admin Override
     // Admin needs to be able to view all orders, so they must have the permission.
-    if ($user->hasRole('admin') && $user->can('view_all_orders')) {
+    if ($user->canAccessAdminFeatures() && $user->can('view_all_orders')) {
         return true;
     }
 
@@ -33,7 +33,7 @@ public function view(User $user, Order $order): bool
 public function process(User $user, Order $order): bool
 {
     // This permission should only be granted to authorized Admins.
-    if ($user->hasRole('admin') && $user->can('process_order')) {
+    if ($user->canAccessAdminFeatures() && $user->can('process_order')) {
         return true;
     }
     
@@ -52,11 +52,12 @@ public function viewAny(User $user): bool
     // 2. ALLOWED: Check for Admin Read Access.
     // Admins must be able to see the full list of all orders for management.
     // We check the specific 'view_all_orders' permission.
-    if ($user->hasRole('admin') && $user->can('view_all_orders')) {
+    if ($user->canAccessAdminFeatures() && $user->can('view_all_orders')) {
         return true;
     }
 
     // DENY BY DEFAULT: If they are neither a customer nor an authorized admin.
     return false;
 
+}
 }

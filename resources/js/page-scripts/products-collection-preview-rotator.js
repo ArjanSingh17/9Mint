@@ -1,7 +1,16 @@
-// Products page: rotates collection preview images using the `data-images` attribute.
+// Products page: rotates fallback collection previews using the `data-images` attribute.
 
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.collection-preview[data-images]').forEach((img) => {
+        const frame = img.closest('.collection-image-frame');
+        const syncFrameBackground = () => {
+            if (!frame) return;
+            frame.style.setProperty('--collection-preview-bg-image', `url("${img.currentSrc || img.src}")`);
+        };
+
+        syncFrameBackground();
+        img.addEventListener('load', syncFrameBackground);
+
         let images = [];
         try {
             images = JSON.parse(img.dataset.images || '[]');
