@@ -23,6 +23,7 @@ use App\Http\Controllers\Web\CollectionController as WebCollection;
 use App\Http\Controllers\Web\CreatorCollectionController;
 use App\Http\Controllers\Web\FavouritePageController;
 use App\Http\Controllers\NftReviewController;
+use App\Http\Controllers\Auth\GoogleController;
 
 
 // MODELS
@@ -82,7 +83,8 @@ Route::get('/contactUs/faqs', fn() => view('faqs'));
 Route::get('/users', [SearchController::class, 'usersPage'])->middleware('auth')->name('users.index');
 Route::get('/search/nfts', [SearchController::class, 'nftsPage'])->name('search.nfts');
 Route::get('/search/collections', [SearchController::class, 'collectionsPage'])->name('search.collections');
-
+Route::get('auth/google', [GoogleController::class, 'redirectToGoogle'])->name('google.login');
+Route::get('auth/google/callback', [GoogleController::class, 'handleGoogleCallback']);
 
 // ------------------------------
 // MAIN PAGES
@@ -134,8 +136,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/chat/user', [ConversationController::class, 'inbox'])->middleware('auth')->name('chat.user.inbox');
     Route::patch('/profile', [AuthController::class, 'updateProfile'])->name('profile.update');
     Route::patch('/profile/password', [AuthController::class, 'updatePassword'])->name('password.update');
+    Route::patch('/profile/email-preferences', [AuthController::class, 'updateEmailPreferences'])->name('profile.email-preferences.update');
     Route::get('/chat/enter/{receiverId}', [ConversationController::class, 'enterConversation'])->middleware('auth')->name('chat.enter');
-
+    Route::get('/setup-username', fn() => view('auth.setup-username'))->name('username.setup');
+    Route::post('/setup-username', [GoogleController::class, 'updateUsername'])->name('username.update');
+    
     Route::get('/orders', function (Request $r) {
         $user = $r->user();
 
